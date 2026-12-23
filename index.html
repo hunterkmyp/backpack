@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>배낭 결투단</title>
+<meta name="description" content="배낭에 장비를 채워 겨루는 중세 판타지 자동 전투">
+<meta property="og:title" content="배낭 결투단">
+<meta property="og:description" content="배낭에 장비를 채워 겨루는 중세 판타지 자동 전투">
+<meta property="og:image" content="https://hunterkmyp.github.io/backpack/img/og.jpg">
+<meta property="og:url" content="https://hunterkmyp.github.io/backpack/">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#17100c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="img/icon.png">
+<link rel="apple-touch-icon" href="img/icon.png">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#17100c;color:#f0e2c0;font-family:"Malgun Gothic","Apple SD Gothic Neo","Noto Sans KR",sans-serif;overscroll-behavior:none}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#bar{display:flex;gap:6px;align-items:center;padding:4px 8px;background:#2a1c14;border-bottom:1px solid #6e4a2a;font-size:13px}
+#bar a,#bar button{font:inherit;color:#f0e2c0;background:#4a3020;border:1px solid #8a6430;border-radius:4px;padding:4px 10px;cursor:pointer;text-decoration:none;white-space:nowrap}
+#bar a:focus-visible,#bar button:focus-visible{outline:2px solid #ffd66b}
+#score{margin-left:auto;color:#ffd66b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#game{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;touch-action:none;user-select:none;-webkit-user-select:none}
+#game canvas{touch-action:none;-webkit-touch-callout:none}
+#help{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#000a}
+#help>div{max-width:640px;max-height:84vh;overflow:auto;margin:12px;padding:18px 20px;background:#ecd9ab;color:#2a1a10;border:3px solid #8a5a20;border-radius:6px;white-space:pre-line;line-height:1.6;font-size:14px}
+#help button{font:inherit;margin-top:12px;padding:6px 16px;background:#8a2030;color:#fff;border:0;border-radius:4px;cursor:pointer}
+#turn{display:none;position:fixed;inset:0;z-index:10001;background:#17100c;align-items:center;justify-content:center;text-align:center;font-size:18px;line-height:1.7}
+@media (pointer:coarse) and (orientation:portrait){#turn{display:flex}}
+@media (max-height:480px){#app{flex-direction:row}#bar{flex-direction:column;justify-content:center;align-items:stretch;padding:4px;padding-left:max(4px,env(safe-area-inset-left));border:0;border-right:1px solid #6e4a2a;font-size:11px;text-align:center}#bar a,#bar button{padding:7px 5px}#score{display:none}#game{min-width:0}}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bar">
+    <a href="https://hunterkmyp.github.io/">게임 모음</a>
+    <button id="bNew">새 모험</button>
+    <button id="bHelp">도움말</button>
+    <button id="bFull">전체 화면</button>
+    <button id="bMute" aria-pressed="false">소리 끄기</button>
+    <span id="score"></span>
+  </div>
+  <div id="game"></div>
+</div>
+<div id="help"><div><span id="helpText"></span><br><button>닫기</button></div></div>
+<div id="turn">휴대폰을 가로로 돌려 주세요<br><small>배낭과 상점이 넓게 보입니다</small></div>
+<script>
+// 본 프로그램(hub.js) 없이 이 게임만 띄우는 껍데기
+"use strict";
+const $ = (id) => document.getElementById(id), box = $("game");
+let def = null, inst = null, muted = false;
+try { muted = localStorage.getItem("game.backpack.webmute") === "1"; } catch { /* 무시 */ }
+window.Chip = { isMuted: () => muted };
+const getBest = () => { try { return Number(localStorage.getItem("game.backpack.best")) || 0; } catch { return 0; } };
+const drawMute = () => { $("bMute").textContent = muted ? "소리 켜기" : "소리 끄기"; $("bMute").setAttribute("aria-pressed", muted); };
+const setMute = () => { muted = !muted; try { localStorage.setItem("game.backpack.webmute", muted ? "1" : "0"); } catch { /* 무시 */ } drawMute(); };
+window.GameHub = {
+  web: true,
+  register(d) { def = d; },
+  open() {
+    if (inst) inst.stop();
+    box.replaceChildren();
+    inst = def.start({
+      el: box,
+      canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; box.append(c); return { c, ctx: c.getContext("2d") }; },
+      score(n) { $("score").textContent = `점수 ${n.toLocaleString()} · 최고 ${Math.max(n, getBest()).toLocaleString()}`; },
+      best: getBest, status() {},
+      record(n) { if (n <= getBest()) return false; try { localStorage.setItem("game.backpack.best", n); } catch { /* 무시 */ } return true; },
+    });
+  },
+};
+addEventListener("keydown", (e) => {
+  if (e.target.matches("input") || $("help").style.display === "flex") return;
+  if ((e.key === "m" || e.key === "M") && !e.ctrlKey) { setMute(); return; }
+  if (e.ctrlKey || e.altKey || e.metaKey || !inst) return;
+  if (e.key === " " && e.target.matches("button, a")) e.target.blur();
+  inst.key(e);
+});
+drawMute();
+$("bMute").onclick = setMute;
+$("bNew").onclick = () => inst.key({ key: "__new" });
+$("bFull").onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.("landscape").catch(() => {})).catch(() => {}); };
+$("bHelp").onclick = () => { $("helpText").textContent = def.help + "\n\n【폰 조작】 손가락으로 끌어서 놓습니다. 끄는 동안 다른 손가락으로 화면을 톡 누르면 회전합니다. 살짝 누르면 설명이 보입니다."; $("help").style.display = "flex"; };
+$("help").onclick = (e) => { if (e.target === $("help") || e.target.tagName === "BUTTON") $("help").style.display = "none"; };
+for (const b of document.querySelectorAll("#bar button")) b.addEventListener("click", () => b.blur());
+
+// 터치 → 마우스: 한 손가락 = 끌기, 끄는 중 둘째 손가락 톡 = 회전(오른쪽 단추)
+let main = null;
+const mouse = (type, t, button = 0) => (type === "mouseup" ? window : box.querySelector("canvas")).dispatchEvent(new MouseEvent(type, { clientX: t.clientX, clientY: t.clientY, button, bubbles: true, cancelable: true }));
+box.addEventListener("touchstart", (e) => {
+  if (e.target.tagName !== "CANVAS") return;
+  e.preventDefault();
+  for (const t of e.changedTouches) {
+    if (main === null) { main = t.identifier; mouse("mousemove", t); mouse("mousedown", t); }
+    else { const m = [...e.touches].find((q) => q.identifier === main); if (m) mouse("mousedown", m, 2); }
+  }
+}, { passive: false });
+box.addEventListener("touchmove", (e) => { if (e.target.tagName !== "CANVAS") return; e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === main) mouse("mousemove", t); }, { passive: false });
+for (const ev of ["touchend", "touchcancel"]) box.addEventListener(ev, (e) => { for (const t of e.changedTouches) if (t.identifier === main) { main = null; mouse("mouseup", t); mouse("mousemove", t); } });
+// 폰 가로 화면에서는 자판이 입력 칸을 가리므로 닉네임을 창으로 받음
+if (matchMedia("(pointer:coarse)").matches) box.addEventListener("focusin", (e) => {
+  if (!e.target.matches("input")) return;
+  const el = e.target; el.blur();
+  const v = prompt("순위에 올릴 닉네임 (12자까지)", el.value);
+  if (v !== null) el.value = v.trim().slice(0, 12);
+});
+</script>
+<script src="games/backpack.js"></script>
+<script>GameHub.open("backpack");</script>
+</body>
+</html>
