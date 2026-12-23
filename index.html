@@ -37,6 +37,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17100c;color:#f0e2c0;
   <div id="bar">
     <a href="https://hunterkmyp.github.io/">게임 모음</a>
     <button id="bNew">새 모험</button>
+    <button id="bDuel">친구 대전</button>
     <button id="bHelp">도움말</button>
     <button id="bFull">전체 화면</button>
     <button id="bMute" aria-pressed="false">소리 끄기</button>
@@ -81,6 +82,7 @@ addEventListener("keydown", (e) => {
 drawMute();
 $("bMute").onclick = setMute;
 $("bNew").onclick = () => inst.key({ key: "__new" });
+$("bDuel").onclick = () => inst.key({ key: "__duel" });
 $("bFull").onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.("landscape").catch(() => {})).catch(() => {}); };
 $("bHelp").onclick = () => { $("helpText").textContent = def.help + "\n\n【폰 조작】 손가락으로 끌어서 놓습니다. 끄는 동안 다른 손가락으로 화면을 톡 누르면 회전합니다. 살짝 누르면 설명이 보입니다."; $("help").style.display = "flex"; };
 $("help").onclick = (e) => { if (e.target === $("help") || e.target.tagName === "BUTTON") $("help").style.display = "none"; };
@@ -103,8 +105,8 @@ for (const ev of ["touchend", "touchcancel"]) box.addEventListener(ev, (e) => { 
 if (matchMedia("(pointer:coarse)").matches) box.addEventListener("focusin", (e) => {
   if (!e.target.matches("input")) return;
   const el = e.target; el.blur();
-  const v = prompt("순위에 올릴 닉네임 (12자까지)", el.value);
-  if (v !== null) el.value = v.trim().slice(0, 12);
+  const v = prompt(el.placeholder || "입력", el.value);
+  if (v !== null) el.value = v.trim().slice(0, el.maxLength > 0 ? el.maxLength : 12);
 });
 </script>
 <script src="games/backpack.js"></script>

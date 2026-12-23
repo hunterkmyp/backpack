@@ -1831,7 +1831,8 @@
     function stepCombat(battle, dt, rng) {
         if (battle.done) return;
         battle.time += dt;
-        const P = battle.player, E = battle.enemy, ev = battle.events;
+        // 친구 대전(duel)에서는 두 화면 모두 같은 사람을 P 로 두고 계산해야 결과가 같음 (flip = 내가 E)
+        const P = battle.flip ? battle.enemy : battle.player, E = battle.flip ? battle.player : battle.enemy, ev = battle.events;
 
         for (const f of [P, E]) {
             const foe = f === P ? E : P;
@@ -2031,6 +2032,8 @@
         if (P.hp > 0 && E.hp > 0 && !E.tacticUsed && E.hp <= E.maxHp * 0.55 && battle.time > 3.5) {
             useTactic(E, P, ev);
         }
+        // 친구 대전에서는 전술도 양쪽 모두 자동 (직접 누르면 두 화면의 결과가 달라짐)
+        if (battle.duel && P.hp > 0 && E.hp > 0 && !P.tacticUsed && P.hp <= P.maxHp * 0.55 && battle.time > 3.5) useTactic(P, E, ev);
 
         // 피로도(Fatigue): 18초 이후 1초마다 양측 고정 체력 감소 (무한 방어 루프 방지)
         if (battle.time >= 18 && P.hp > 0 && E.hp > 0) {
@@ -2049,6 +2052,7 @@
         if (P.hp <= 0 || E.hp <= 0) {
             battle.done = true;
             battle.win = P.hp !== E.hp ? P.hp > E.hp : (battle.fatigueTieLead != null ? battle.fatigueTieLead : P.block >= E.block);
+            if (battle.flip) battle.win = !battle.win;
         }
     }
 
@@ -2247,6 +2251,96 @@
         },
     };
 
+    // ---------------- 사람과 겨루기: 배낭 글자화 · 검사 · 온라인 결투(다른 사람의 배낭) ----------------
+    const DUEL_VER = 1; // 아이템 수치나 전투 계산을 바꾸면 1 올릴 것 (버전이 다르면 친구 대전 불가)
+    const DUEL_WINS = 5;
+    const cleanNick = (v) => String(v || "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 12);
+    const showNick = (v) => { const n = cleanNick(v); return n && !BAD_NICK.test(n) ? n : "이름 없는 모험가"; };
+    const packList = (a) => JSON.stringify(a.map((o) => [o.itemId, o.x, o.y, o.rot | 0]));
+    // 받은 배낭은 그대로 믿지 않고, 실제 게임에서 놓을 수 있는 배치인지 다시 확인
+    function unpackBuild(classId, bagStr, itemStr, minItems = 1) {
+        try {
+            if (!CLASSES.some((c) => c.id === classId)) return null;
+            const read = (str, wantBag, from) => {
+                const a = JSON.parse(str);
+                if (!Array.isArray(a) || a.length > 63) return null;
+                const out = [];
+                for (const [id, x, y, rot] of a) {
+                    if (!Object.prototype.hasOwnProperty.call(ITEMS, id) || !!ITEMS[id].isBag !== wantBag) return null;
+                    if (![x, y, rot].every(Number.isInteger) || rot < 0 || rot > 3) return null;
+                    out.push({ uid: from++, itemId: id, x, y, rot, inGrid: true });
+                }
+                return out;
+            };
+            const bags = read(bagStr, true, 9000), items = read(itemStr, false, 9100);
+            if (!bags || !items || !bags.length || items.length < minItems) return null;
+            const used = new Set(), bagCells = new Set();
+            for (const [list, mine] of [[bags, bagCells], [items, used]]) for (const o of list) for (const [dx, dy] of getRotShape(o.itemId, o.rot).cells) {
+                const x = o.x + dx, y = o.y + dy, k = x + "," + y;
+                if (x < 0 || y < 0 || x >= GW || y >= GH || mine.has(k) || (mine === used && !bagCells.has(k))) return null;
+                mine.add(k);
+            }
+            return { classId, bags, items };
+        } catch { return null; }
+    }
+    const DEV_KEY = "game.backpack.dev"; // 내 배낭이 나에게 나오지 않게 구별하는 무작위 번호
+    const newToken = () => Array.from({ length: 12 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
+    const deviceId = () => { try { let v = localStorage.getItem(DEV_KEY); if (!v) localStorage.setItem(DEV_KEY, (v = newToken())); return v; } catch { return "nostorage000"; } };
+    const PVP_LINES = { start: ["잘 부탁해!", "내 배낭을 보여 주지!"], crit: ["제대로 들어갔다!", "좋았어!"], low: ["아직 끝나지 않았어!"], win: ["좋은 승부였어!"], lose: ["다음엔 지지 않아!"] };
+    const fsStr = (v) => ({ stringValue: v }), fsInt = (v) => ({ integerValue: String(v) });
+    const fsGet = (f, k) => (f && f[k] ? (f[k].stringValue !== undefined ? f[k].stringValue : Number(f[k].integerValue)) : undefined);
+    const Ghost = {
+        ready: {}, // 라운드 → 받아 둔 상대
+        async find(round, wins) {
+            if (Ghost.ready[round] !== undefined) return;
+            Ghost.ready[round] = null;
+            // 문서 이름이 무작위이므로, 무작위 이름부터 뒤로 읽으면 무작위 상대가 됨
+            const root = RANK_URL.slice(RANK_URL.indexOf("/v1/") + 4), abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+            const rnd = Array.from({ length: 20 }, () => abc[Math.floor(Math.random() * 62)]).join("");
+            const q = (from) => Rank.req(`${RANK_URL}/gh/${round}:runQuery`, { structuredQuery: { from: [{ collectionId: "s" }], orderBy: [{ field: { fieldPath: "__name__" }, direction: "ASCENDING" }], ...(from ? { startAt: { values: [{ referenceValue: `${root}/gh/${round}/s/${from}` }], before: true } } : {}), limit: 10 } });
+            const read = (rows) => rows.map((d) => {
+                const f = d.document && d.document.fields;
+                if (!f || fsGet(f, "u") === deviceId()) return null;
+                const b = unpackBuild(fsGet(f, "c"), fsGet(f, "b"), fsGet(f, "i"));
+                return b && { ...b, name: showNick(fsGet(f, "n")), wins: fsGet(f, "w") || 0 };
+            }).filter(Boolean);
+            try {
+                let list = read(await q(rnd));
+                if (list.length < 3) list = list.concat(read(await q("")));
+                list.sort((a, b) => Math.abs(a.wins - wins) - Math.abs(b.wins - wins)); // 승수가 비슷한 상대 우선
+                if (list.length) Ghost.ready[round] = list[Math.floor(Math.random() * Math.min(3, list.length))];
+            } catch { delete Ghost.ready[round]; }
+        },
+        send(S, nick) {
+            const placed = S.items.filter((x) => x.inGrid);
+            Rank.req(`${RANK_URL}/gh/${S.round}/s`, { fields: { n: fsStr(nick), c: fsStr(S.classId), w: fsInt(S.wins), u: fsStr(deviceId()), b: fsStr(packList(S.bags)), i: fsStr(packList(placed)) } }).catch(() => {});
+        },
+    };
+    // 친구 대전 방: 문서는 모두 "새로 만들기"만 하고 고치지 않음 → 서로의 기록을 바꿀 수 없음
+    const Room = {
+        async get(path) {
+            const ac = new AbortController(), t = setTimeout(() => ac.abort(), 7000);
+            try {
+                const r = await fetch(`${RANK_URL}/room/${path}`, { signal: ac.signal, cache: "no-store" });
+                if (r.status === 404) return null;
+                if (!r.ok) throw new Error("HTTP " + r.status);
+                return (await r.json()).fields || {};
+            } finally { clearTimeout(t); }
+        },
+        // 이미 있으면 false. 응답을 못 받았을 때는 실제로 써졌는지 다시 읽어 확인
+        async put(dir, id, fields, tries = 4) {
+            const url = `${RANK_URL}/${dir}?documentId=${id}`, at = dir === "room" ? id : `${dir.slice(5)}/${id}`;
+            for (let n = 0; ; n++) {
+                try { await Rank.req(url, { fields }); return true; } catch (e) {
+                    const cur = await Room.get(at).catch(() => undefined);
+                    if (cur) return Object.keys(fields).every((k) => fsGet(cur, k) === fsGet(fields, k));
+                    if (n >= tries - 1 || /403/.test(e.message)) throw e;
+                    await new Promise((r) => setTimeout(r, 1200));
+                }
+            }
+        },
+    };
+
     function todaySeedInfo() {
         const d = new Date();
         const label = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -2384,7 +2478,7 @@
             state.pityCounter++;
             BpAudio.sfx("reroll");
         }
-        const rng = state.dailySeed ? makeSeededRng(state.dailySeed + state.round * 997 + state.rerollsThisRound * 131) : Math.random;
+        const rng = state.dailySeed || state.duelSeed ? makeSeededRng((state.dailySeed || state.duelSeed) + state.round * 997 + state.rerollsThisRound * 131) : Math.random;
         const guaranteeSale = state.pityCounter >= 3;
         if (guaranteeSale) state.pityCounter = 0;
 
@@ -2434,7 +2528,7 @@
         const RANK_BTN = { x: 768, y: 476, w: 164, h: 34 };
         // 닉네임 칸: 캔버스 위에 진짜 입력 칸을 겹쳐 놓음 (한글 입력 때문)
         function syncNick() {
-            const show = S.phase === "gameover" && rankState !== "sent" && !showCodexModal && !showVolModal;
+            const show = S.phase === "gameover" && !D && rankState !== "sent" && !showCodexModal && !showVolModal;
             if (!show) { if (nickEl) { nickEl.remove(); nickEl = null; } return; }
             if (!nickEl) {
                 nickEl = document.createElement("input");
@@ -2482,7 +2576,11 @@
             });
         }
         let showCodexModal = false, codexTab = 0; // 0: 조합식 사전, 1: 장비 도감, 2: 명예의 전당
-        let dailyModeToggle = false; // 직업 선택 화면에서 오늘의 도전 ON/OFF
+        let mode = "solo"; // 직업 선택 화면의 모드: solo | daily | online | duel
+        let D = null; // 친구 대전 상태
+        const MODES = [["solo", "🎒 혼자 모험", "컴퓨터 상대와 10승에 도전"], ["daily", "📅 오늘의 도전", "모두 같은 상점과 상대로 겨루는 하루 한 판"], ["online", "👑 온라인 결투", "다른 사람이 만든 배낭과 싸워 10승에 도전"], ["duel", "⚔ 친구 대전", "방 번호로 만나 5승을 먼저 하면 승리"]];
+        const modeRect = (i) => ({ x: W / 2 - 312 + i * 157, y: 111, w: 153, h: 31 });
+        const myNick = () => { try { return cleanNick(localStorage.getItem(NICK_KEY)); } catch { return ""; } };
         let undoStack = [];
         let bannerText = "", bannerTimer = 0;
         let particles = [], floatTexts = [], projectiles = [];
@@ -2533,20 +2631,21 @@
         }
 
         function saveRun() {
-            if (S.phase === "select" || S.phase === "gameover") return;
+            if (S.phase === "select" || S.phase === "gameover" || D) return; // 친구 대전은 저장하지 않음
             try {
                 localStorage.setItem(SAVE_KEY, JSON.stringify({
                     v: 1, streak: S.streak || 0, classId: S.classId, round: S.round, wins: S.wins, lives: S.lives,
                     targetWins: S.targetWins, gold: S.gold, focusTag: S.focusTag,
                     rerollsThisRound: S.rerollsThisRound, pityCounter: S.pityCounter,
                     anvilUsed: S.anvilUsed, relicChosen: S.relicChosen,
-                    dailySeed: S.dailySeed, dailyLabel: S.dailyLabel,
+                    dailySeed: S.dailySeed, dailyLabel: S.dailyLabel, online: !!S.online,
                     nextUid: S.nextUid,
                     bags: S.bags, items: S.items, shop: S.shop, speedIdx: S.speedIdx,
                 }));
             } catch { /* 무시 */ }
         }
         function clearSave() {
+            if (D) return;
             try { localStorage.removeItem(SAVE_KEY); } catch { /* 무시 */ }
         }
         function loadRun() {
@@ -2574,6 +2673,7 @@
                 S.relicChosen = !!d.relicChosen;
                 S.dailySeed = Number(d.dailySeed) || 0;
                 S.dailyLabel = typeof d.dailyLabel === "string" ? d.dailyLabel.slice(0, 16) : "";
+                S.online = d.online === true && !!myNick();
                 S.nextUid = Math.max(1, Number(d.nextUid) || 100);
                 S.bags = validBags;
                 S.items = validItems;
@@ -2602,11 +2702,15 @@
                 phase: "shop", classId: cls.id, round: 1, wins: 0, lives: 5, targetWins: 10,
                 gold: 11, focusTag: null, rerollsThisRound: 0, pityCounter: 0, anvilUsed: false,
                 relicChosen: false,
-                dailySeed: dailyModeToggle ? td.seed : 0,
-                dailyLabel: dailyModeToggle ? td.label : "",
+                dailySeed: mode === "daily" ? td.seed : 0,
+                dailyLabel: mode === "daily" ? td.label : "",
+                online: mode === "online", duelSeed: D ? D.seed + D.g * 104729 : 0,
                 hofRecorded: false,
                 nextUid: 1, bags: [], items: [], shop: [null, null, null, null, null], speedIdx: S.speedIdx || 0,
             };
+            if (D) S.targetWins = DUEL_WINS; // 목숨 5개 = 상대가 5승 하면 끝
+            Ghost.ready = {};
+            if (S.online) Ghost.find(1, 0);
             undoStack = [];
             S.bags.push({ uid: S.nextUid++, itemId: cls.startBag, x: 2, y: 2, rot: 0, inGrid: true });
             S.bags.push({ uid: S.nextUid++, itemId: cls.extraBag, x: 4, y: 2, rot: 0, inGrid: true });
@@ -2616,12 +2720,13 @@
             unlockCodex([cls.startBag, cls.extraBag, ...cls.startItems]);
             refreshShop(S, true);
             BpAudio.playBgm("shop_bgm");
-            flashBanner(`${cls.name}${S.dailySeed ? " [오늘의 도전]" : ""} 출발! 아이템을 끌어 가방에 넣고 별(★)과 조합식을 맞춰 보세요.`, 3.5);
+            flashBanner(`${cls.name}${S.dailySeed ? " [오늘의 도전]" : S.online ? " [온라인 결투]" : ""} 출발! 아이템을 끌어 가방에 넣고 별(★)과 조합식을 맞춰 보세요.`, 3.5);
             updateScoreUI();
             saveRun();
         }
 
         function updateScoreUI() {
+            if (D) { api.status(`친구 대전 · R${S.round} · 나 ${S.wins} : ${5 - S.lives} ${D.foe}`); return; }
             const sc = S.wins * 100 + S.round * 15 + S.lives * 20;
             api.score(sc);
             api.record(sc);
@@ -2634,6 +2739,7 @@
             if (S.phase !== "shop") return;
             hoverItem = null; // 전투 중에는 기여도 표를 먼저 보여 줌
             const unplaced = S.items.filter((x) => !x.inGrid);
+            if (D) { submitDuelBuild(); return; }
             if (!S.items.some((x) => x.inGrid)) {
                 BpAudio.sfx("error");
                 flashBanner("가방 안에 최소 1개 이상의 아이템을 넣어야 결투를 시작할 수 있습니다!", 2.2);
@@ -2643,10 +2749,21 @@
                 flashBanner(`보관함에 둔 아이템 ${unplaced.length}개는 이번 전투에 참여하지 않습니다.`, 1.8);
             }
             const rng = S.dailySeed ? makeSeededRng(S.dailySeed + S.round * 7919) : Math.random;
-            const foeData = generateEnemyBuild(S.round, rng, !!S.dailySeed);
+            let foeData = null;
+            if (S.online) {
+                const g = Ghost.ready[S.round];
+                if (g) foeData = { name: g.name, artKey: "hero_" + g.classId, classId: g.classId, npcLines: PVP_LINES, bags: g.bags, items: g.items, human: true };
+                Ghost.send(S, myNick());
+            }
+            if (!foeData) foeData = generateEnemyBuild(S.round, rng, !!S.dailySeed || S.online);
             recordGhost(S.round, S.classId, S.bags, S.items);
+            launchBattle(foeData);
+            if (S.online) flashBanner(foeData.human ? `다른 모험가 [${foeData.name}] 님의 배낭과 겨룹니다!` : "이번 라운드에는 다른 사람의 배낭이 없어 컴퓨터와 겨룹니다.", 2.6);
+        }
+
+        function launchBattle(foeData) {
             const cls = CLASSES.find((x) => x.id === S.classId);
-            const playerF = createFighter(cls ? cls.name : "모험가", S.classId, S.round, S.bags, S.items, false);
+            const playerF = createFighter(D || S.online ? myNick() : cls ? cls.name : "모험가", S.classId, S.round, S.bags, S.items, false);
             const enemyF = createFighter(foeData.name, foeData.classId, S.round, foeData.bags, foeData.items, true);
             // 라운드별 아레나 환경 변이체 (후반 메타 고착화 완화)
             const ARENA_MODS = [
@@ -2657,7 +2774,7 @@
                 { name: "🍀 행운의 별빛 (행운+2)", apply: (f) => { f.buffs.luck += 2; } },
                 { name: "💨 축복의 바람 (스태미나 회복+20%)", apply: (f) => { f.stamRegen *= 1.2; } },
             ];
-            const arenaMod = ARENA_MODS[(S.round + (S.dailySeed ? S.dailySeed % 6 : 0)) % ARENA_MODS.length];
+            const arenaMod = ARENA_MODS[(S.round + ((S.dailySeed || S.duelSeed || 0) % 6)) % ARENA_MODS.length];
             arenaMod.apply(playerF);
             arenaMod.apply(enemyF);
             const foeLines = foeData.npcLines || (ENEMY_ARCHETYPES.find((a) => foeData.name.startsWith(a.name)) || ENEMY_ARCHETYPES[0]).lines;
@@ -2667,6 +2784,11 @@
                 pShake: 0, eShake: 0, pLunge: 0, eLunge: 0,
                 pSpeech: null, eSpeech: null, eLowSpoken: false, pLowSpoken: false,
             };
+            if (D) { // 두 화면이 같은 난수 · 같은 순서로 계산 (먼저 움직이는 사람은 라운드마다 바뀜)
+                battle.duel = true; battle.acc = 0;
+                battle.rng = makeSeededRng(S.duelSeed + S.round * 7919);
+                battle.flip = (D.slot + S.round) % 2 === 0;
+            }
             if (foeLines.start && foeLines.start.length) battle.eSpeech = { text: foeLines.start[Math.floor(Math.random() * foeLines.start.length)], timer: 2.6 };
             battle.pSpeech = { text: cls ? `${cls.name}, 출전합니다!` : "승부다!", timer: 2.2 };
             S.phase = "battle";
@@ -2683,6 +2805,7 @@
             else { S.lives--; S.streak = 0; }
             updateScoreUI();
 
+            if (D && (S.lives <= 0 || S.wins >= S.targetWins)) { endDuel(S.wins >= S.targetWins ? "win" : "lose"); return; }
             if (S.lives <= 0) {
                 S.phase = "gameover"; rankState = "idle"; rankMsg = "";
                 clearSave();
@@ -2750,6 +2873,8 @@
             battle = null;
             refreshShop(S, true);
             BpAudio.playBgm("shop_bgm");
+            if (S.online) Ghost.find(S.round, S.wins);
+            if (D) D.deadline = Date.now() + 75000;
 
             // 5라운드 진입 시 서브클래스 전직 유물 선택 이벤트 발동!
             if (S.round >= 5 && !S.relicChosen) {
@@ -2769,6 +2894,271 @@
                 flashBanner(`라운드 ${S.round} 정비 시작! 골드가 지급되었습니다.`, 1.8);
             }
             saveRun();
+        }
+
+        // ================= 친구 대전 =================
+        // 상태 D.st: host(친구 기다림) → pick(직업 고르기) → pickwait → play → over
+        const DUEL_LINK = "https://hunterkmyp.github.io/backpack/?room=";
+        let duelTimer = 0, polling = false, lastPoll = 0, lastLeaveCheck = 0, leaveArm = 0;
+        const foeSlot = () => 1 - D.slot;
+        const duelDoc = (round, slot) => `${D.g}_${round}_${slot}`;
+
+        async function hostRoom(nick) {
+            const seed = 1 + Math.floor(Math.random() * 1e9);
+            for (let i = 0; i < 5; i++) {
+                const code = String(100000 + Math.floor(Math.random() * 900000));
+                if (!(await Room.put("room", code, { s: fsInt(seed), t: fsInt(Date.now()) }))) continue; // 이미 쓰인 번호
+                await Room.put(`room/${code}/p`, "0", { n: fsStr(nick), v: fsInt(DUEL_VER), k: fsStr(newToken()) });
+                return { code, seed, slot: 0 };
+            }
+            throw new Error("번호");
+        }
+        async function joinRoom(code, nick) {
+            const r = await Room.get(code);
+            if (!r || Date.now() - fsGet(r, "t") > 3600000) return "그런 방이 없습니다. 번호를 확인해 주세요.";
+            const h = await Room.get(`${code}/p/0`);
+            if (!h || (await Room.get(`${code}/p/x0`))) return "방을 만든 사람이 나갔습니다.";
+            if (fsGet(h, "v") !== DUEL_VER) return "두 사람의 게임 버전이 다릅니다. 둘 다 새로 고침해 주세요.";
+            if (!(await Room.put(`room/${code}/p`, "1", { n: fsStr(nick), v: fsInt(DUEL_VER), k: fsStr(newToken()) }))) return "이미 두 명이 찬 방입니다.";
+            return { code, seed: fsGet(r, "s"), slot: 1, foe: showNick(fsGet(h, "n")) };
+        }
+        function openDuel(r) {
+            D = { ...r, foe: r.foe || "", g: 1, st: r.slot ? "pick" : "host", deadline: 0, waitFrom: Date.now(), netBad: false };
+            S.phase = "select"; battle = null; drag = null; undoStack = [];
+            clearInterval(duelTimer);
+            duelTimer = setInterval(duelTick, 500);
+            if (r.slot) startPick();
+        }
+        function startPick() {
+            D.st = "pick"; D.deadline = Date.now() + 60000; D.foeClass = "";
+            S.phase = "select"; battle = null; S.wins = 0; S.lives = 5; S.round = 1;
+            closeLobby();
+            BpAudio.playBgm("title_bgm"); BpAudio.sfx("tactic");
+            flashBanner(`[${D.foe}] 님과 친구 대전! 직업을 고르세요.`, 3);
+        }
+        function pickDuelClass(id) {
+            if (!D || D.st !== "pick") return;
+            D.st = "pickwait"; D.cls = id; D.waitFrom = Date.now();
+            sendDuel(0, id, "[]", "[]");
+        }
+        // 내 제출물 올리기 (끊기면 될 때까지 다시)
+        function sendDuel(round, c, b, i) {
+            const d = D, id = duelDoc(round, D.slot), k = newToken();
+            const go = () => { if (D !== d) return; Room.put(`room/${d.code}/d`, id, { c: fsStr(c), b: fsStr(b), i: fsStr(i), k: fsStr(k) }).then(() => { d.netBad = false; }).catch(() => { d.netBad = true; setTimeout(go, 3000); }); };
+            go();
+        }
+        function cancelDrag() {
+            const d = drag;
+            drag = null;
+            if (!d || d.kind === "shop") return;
+            if (d.kind === "bag") {
+                if (d.orig) { d.obj.x = d.orig.x; d.obj.y = d.orig.y; d.obj.rot = d.orig.rot; S.bags.push(d.obj); }
+                else { assignStoragePos(d.obj); if (!S.items.includes(d.obj)) S.items.push(d.obj); }
+            } else if (d.orig && d.orig.inGrid) Object.assign(d.obj, { inGrid: true, x: d.orig.x, y: d.orig.y, rot: d.orig.rot });
+            else assignStoragePos(d.obj);
+        }
+        function submitDuelBuild() {
+            if (!D || S.phase !== "shop") return;
+            cancelDrag();
+            if (!S.items.some((x) => x.inGrid) && S.items.length) autoPackTray();
+            S.phase = "duelwait"; D.waitFrom = Date.now(); lastPoll = 0;
+            BpAudio.sfx("lock");
+            sendDuel(S.round, S.classId, packList(S.bags), packList(S.items.filter((x) => x.inGrid)));
+        }
+        function endDuel(res) {
+            D.st = "over"; D.res = res; S.phase = "gameover";
+            BpAudio.stopBgm();
+            BpAudio.sfx(res === "lose" ? "round_lose" : "run_victory");
+        }
+        function leaveDuel(closing) {
+            if (!D) return;
+            const d = D;
+            D = null;
+            clearInterval(duelTimer);
+            closeLobby();
+            if (!closing) { Room.put(`room/${d.code}/p`, "x" + d.slot, { n: fsStr("-"), v: fsInt(DUEL_VER), k: fsStr("leave") }).catch(() => {}); return; }
+            // 창을 닫는 중에는 keepalive 로 보내야 끝까지 전달됨
+            try { fetch(`${RANK_URL}/room/${d.code}/p?documentId=x${d.slot}`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields: { n: fsStr("-"), v: fsInt(DUEL_VER), k: fsStr("leave") } }) }).catch(() => {}); } catch { /* 무시 */ }
+        }
+        function quitDuel() { leaveDuel(); battle = null; drag = null; mode = "solo"; if (loadRun()) { BpAudio.playBgm("shop_bgm"); updateScoreUI(); flashBanner("혼자 하던 모험으로 돌아왔습니다.", 2.4); } else { S.phase = "select"; S.targetWins = 10; BpAudio.playBgm("title_bgm"); } }
+        function duelRematch() {
+            if (!D || D.res === "left") return;
+            D.g++;
+            startPick();
+            flashBanner("다시 대결! 상대도 [다시 대결]을 누르면 시작합니다.", 3);
+        }
+        function takeRelic(rid) { // 시간이 다 되면 첫째 유물을 자동으로 받음
+            const ni = { uid: S.nextUid++, itemId: rid, x: 0, y: 0, rot: 0, inGrid: false };
+            S.items.push(ni); assignStoragePos(ni);
+            S.relicChosen = true; S.phase = "shop";
+        }
+        function duelTick() {
+            if (!D) return;
+            const now = Date.now(), d = D;
+            if (d.st === "pick" && now > d.deadline && d.g === 1) pickDuelClass(CLASSES[Math.floor(Math.random() * CLASSES.length)].id);
+            if (d.st === "play") {
+                if (S.phase === "relic" && now > d.deadline) takeRelic((CLASSES.find((c) => c.id === S.classId) || CLASSES[0]).relics[0]);
+                if (S.phase === "shop" && now > d.deadline) submitDuelBuild();
+                if (S.phase === "result") { if (!battle.resAt) battle.resAt = now; else if (now - battle.resAt > 12000) proceedNextRound(); }
+            }
+            const waiting = d.st === "host" || d.st === "pickwait" || (d.st === "play" && S.phase === "duelwait");
+            const wantLeave = d.st !== "host" && !(d.st === "over" && d.res === "left") && now - lastLeaveCheck > (waiting ? 6000 : 12000);
+            if (polling || !(wantLeave || (waiting && now - lastPoll > 2000))) return;
+            polling = true;
+            (async () => {
+                if (waiting) {
+                    lastPoll = now;
+                    if (d.st === "host") {
+                        const f = await Room.get(`${d.code}/p/1`);
+                        if (D === d && f) { d.foe = showNick(fsGet(f, "n")); if (fsGet(f, "v") === DUEL_VER) startPick(); }
+                    } else {
+                        const pick = d.st === "pickwait", round = pick ? 0 : S.round, g = d.g;
+                        const f = await Room.get(`${d.code}/d/${duelDoc(round, foeSlot())}`);
+                        if (D !== d || d.g !== g) return;
+                        if (!f) { /* 아직 안 냄 */ }
+                        else if (pick && d.st === "pickwait") {
+                            d.foeClass = fsGet(f, "c"); d.st = "play"; d.deadline = Date.now() + 90000;
+                            initNewRun(d.cls);
+                        } else if (!pick && S.phase === "duelwait" && S.round === round) {
+                            const b = unpackBuild(fsGet(f, "c"), fsGet(f, "b"), fsGet(f, "i"), 0);
+                            if (!b) { d.badFoe = true; endDuel("left"); return; }
+                            launchBattle({ name: d.foe, artKey: "hero_" + b.classId, classId: b.classId, npcLines: PVP_LINES, bags: b.bags, items: b.items, human: true });
+                        }
+                    }
+                }
+                // 상대가 나갔는지. 이미 받은 제출물이 있으면 그 전투까지는 진행
+                if (wantLeave && D === d) {
+                    lastLeaveCheck = now;
+                    const x = await Room.get(`${d.code}/p/x${foeSlot()}`);
+                    if (D === d && x && S.phase !== "battle" && S.phase !== "result") {
+                        if (d.st === "over") { d.foeGone = true; } else endDuel("left");
+                    }
+                }
+                d.netBad = false;
+            })().catch(() => { d.netBad = true; }).finally(() => { polling = false; });
+        }
+
+        // ---------- 닉네임 · 방 창 (글자 입력이 있어 HTML 로) ----------
+        let lobbyEl = null;
+        function closeLobby() { if (lobbyEl) { lobbyEl.remove(); lobbyEl = null; } }
+        function openLobby(kind, code = "") {
+            closeLobby();
+            const el = (lobbyEl = document.createElement("div"));
+            el.style.cssText = "position:fixed;inset:0;z-index:9998;display:flex;align-items:center;justify-content:center;background:#0a0605b0;font-family:BpBatang,'Malgun Gothic',serif;font-weight:bold;color:#2a1a10";
+            const bs = "font:inherit;color:#fff3d0;border:2px solid #c8963a;border-radius:6px;padding:10px 14px;cursor:pointer;background:";
+            const is = "font:inherit;box-sizing:border-box;width:100%;padding:9px;border:2px solid #8a5a20;border-radius:5px;background:#fff6dc;color:#2a1a10;text-align:center";
+            el.innerHTML = `<div role="dialog" aria-label="${kind === "duel" ? "친구 대전" : "온라인 결투"}" style="box-sizing:border-box;width:min(400px,94vw);max-height:94vh;overflow:auto;padding:18px 22px;background:#ecd9ab;border:4px solid #7a5230;border-radius:8px;box-shadow:0 8px 30px #000a;font-size:15px;line-height:1.5">
+                <div style="font-size:21px;text-align:center;margin-bottom:8px">${kind === "duel" ? "친구 대전" : "온라인 결투"}</div>
+                <div data-form>
+                <label style="display:block">닉네임<input data-nick maxlength="12" placeholder="닉네임 (12자까지)" style="${is}"></label>
+                ${kind === "duel" ? `<button data-host style="${bs}#8a2030;width:100%;margin-top:12px">방 만들기</button>
+                <div style="display:flex;gap:8px;margin-top:12px"><input data-code inputmode="numeric" maxlength="6" placeholder="방 번호 6자리" aria-label="방 번호" style="${is}"><button data-join style="${bs}#2a4a8a;white-space:nowrap">들어가기</button></div>
+                <p style="font-size:13px;margin:12px 0 0">두 사람의 상점에는 같은 물건이 나옵니다. 라운드마다 75초 안에 배낭을 꾸미고, 5승을 먼저 하면 이깁니다.</p>`
+                : `<p style="font-size:13px;margin:10px 0">전투를 시작할 때마다 내 닉네임 · 직업 · 배낭이 온라인에 저장되어 다른 사람의 상대로 나옵니다.</p><button data-ok style="${bs}#2f6a3c;width:100%">좋아요</button>`}
+                </div>
+                <div data-room style="display:none;text-align:center">친구에게 이 번호를 알려 주세요<div data-num style="font-size:44px;letter-spacing:6px;line-height:1.3"></div><button data-copy style="${bs}#2a4a8a">초대 링크 복사</button><p style="margin:10px 0 0">친구를 기다리는 중…</p></div>
+                <div data-msg role="status" style="min-height:22px;margin-top:8px;text-align:center;color:#8a1a1a"></div>
+                <button data-close style="${bs}#5a3c26;width:100%">닫기</button></div>`;
+            const $ = (k) => el.querySelector(`[data-${k}]`), msg = (t) => { $("msg").textContent = t; };
+            for (const ev of ["keydown", "keyup", "keypress", "mousedown", "mouseup"]) el.addEventListener(ev, (e) => { if (ev[0] === "k" || e.target !== el) e.stopPropagation(); });
+            $("nick").value = myNick(); if (code) $("code").value = code;
+            const nickOk = () => {
+                const n = cleanNick($("nick").value);
+                if (!n) { msg("닉네임을 적어 주세요"); $("nick").focus(); return ""; }
+                if (BAD_NICK.test(n)) { msg("쓸 수 없는 닉네임입니다"); return ""; }
+                try { localStorage.setItem(NICK_KEY, n); } catch { /* 무시 */ }
+                return n;
+            };
+            let busy = false;
+            const run = async (f) => { if (busy) return; const n = nickOk(); if (!n) return; busy = true; msg("연결하는 중…"); try { await f(n); } catch (e) { if (lobbyEl === el) msg(/403/.test(e.message) ? "서버가 거절했습니다. (Firebase 규칙 확인 필요)" : "연결하지 못했습니다. 인터넷을 확인해 주세요."); } busy = false; };
+            $("close").onclick = () => { if (D && D.st === "host") quitDuel(); else { closeLobby(); if (!D && (mode === "duel" || !myNick())) mode = "solo"; } };
+            if (kind === "duel") {
+                $("host").onclick = () => run(async (n) => {
+                    const r = await hostRoom(n);
+                    if (lobbyEl !== el) return;
+                    openDuel(r); msg(""); $("form").style.display = "none"; $("room").style.display = ""; $("num").textContent = r.code; $("close").textContent = "방 닫기";
+                });
+                $("join").onclick = () => run(async (n) => {
+                    const c = $("code").value.replace(/\D/g, "");
+                    if (c.length !== 6) { msg("방 번호 6자리를 적어 주세요"); return; }
+                    const r = await joinRoom(c, n);
+                    if (lobbyEl !== el) return;
+                    if (typeof r === "string") msg(r); else openDuel(r);
+                });
+                $("code").onkeydown = (e) => { if (e.key === "Enter") $("join").click(); };
+                $("copy").onclick = async () => { const link = DUEL_LINK + $("num").textContent; try { await navigator.clipboard.writeText(link); msg("링크를 복사했습니다"); } catch { msg(link); } };
+            } else {
+                $("ok").onclick = () => { if (nickOk()) { mode = "online"; closeLobby(); } };
+            }
+            (canvas.parentElement || document.body).appendChild(el);
+            if (!myNick() && !matchMedia("(pointer:coarse)").matches) $("nick").focus();
+        }
+        const QUIT_BTN = { x: 700, y: 12, w: 80, h: 27 };
+        const FORFEIT_BTN = { x: 585, y: 332, w: 200, h: 42 };
+        const DUEL_AGAIN = { x: W / 2 - 210, y: 454, w: 196, h: 44 }, DUEL_HOME = { x: W / 2 + 14, y: 454, w: 196, h: 44 };
+        const foeSlow = () => D && (S.phase === "duelwait" || D.st === "pickwait") && Date.now() - D.waitFrom > 150000;
+        // 친구 대전 중에만 쓰는 단추. 처리했으면 true
+        function duelClick(p) {
+            if (!D) return false;
+            if (D.st !== "host" && ptIn(p.x, p.y, QUIT_BTN)) {
+                if (uiT - leaveArm < 3) quitDuel(); else { leaveArm = uiT; flashBanner("한 번 더 누르면 나갑니다. (상대의 승리가 됩니다)", 2.6); }
+                BpAudio.sfx("lock"); return true;
+            }
+            if (S.phase === "duelwait") { if (foeSlow() && ptIn(p.x, p.y, FORFEIT_BTN)) endDuel("left"); return true; }
+            if (S.phase === "select") {
+                if (D.st === "pickwait" && foeSlow() && ptIn(p.x, p.y, { x: W / 2 - 100, y: 548, w: 200, h: 36 })) quitDuel();
+                if (D.st === "pick") CLASSES.forEach((cls, i) => { if (ptIn(p.x, p.y, { x: 34 + i * 228, y: 150, w: 214, h: 382 })) { BpAudio.sfx("buy"); pickDuelClass(cls.id); } });
+                return true;
+            }
+            if (S.phase === "gameover") {
+                if (ptIn(p.x, p.y, DUEL_HOME)) { BpAudio.sfx("buy"); quitDuel(); }
+                else if (ptIn(p.x, p.y, DUEL_AGAIN) && D.res !== "left" && !D.foeGone) duelRematch();
+                return true;
+            }
+            return false;
+        }
+        const secsLeft = () => Math.max(0, Math.ceil((D.deadline - Date.now()) / 1000));
+        function drawDuelBar() { // 상단 막대의 점수판과 제한 시간
+            if (!D || D.st === "host") return;
+            btn("red", QUIT_BTN.x, QUIT_BTN.y, QUIT_BTN.w, QUIT_BTN.h);
+            txt(uiT - leaveArm < 3 && leaveArm ? "정말?" : "나가기", QUIT_BTN.x + QUIT_BTN.w / 2, QUIT_BTN.y + 6, "#fff3d0", 12, "center", true);
+            if (S.phase === "shop" || S.phase === "relic") {
+                const n = secsLeft(), hot = n <= 15;
+                btn(hot ? "red" : "wood", 596, 50, 156, 31);
+                txt(`⏱ ${n}초 남음`, 674, 57, hot && uiT % 1 < 0.5 ? "#ffffff" : "#ffe6a8", 13.5, "center", true);
+                if (hot && n !== D.beep) { D.beep = n; BpAudio.sfx("lock"); }
+            }
+            if (D.netBad) { rrect(W / 2 - 130, 50, 260, 24, 5, "#7a1a1ae8", "#ffb0a0"); txt("연결이 불안정합니다. 다시 시도 중…", W / 2, 54, "#ffffff", 11, "center", true); }
+        }
+        function drawDuelWait() {
+            panel(SHOP_X - 5, SHOP_Y - 5, SHOP_W + 10, SHOP_H + 10);
+            const cx = SHOP_X + SHOP_W / 2;
+            txt("준비 완료!", cx, SHOP_Y + 28, "#ffd66b", 22, "center", true);
+            person("hero_" + S.classId, cx - 110, SHOP_Y + 200, 130, false, { t: uiT });
+            person("hero_" + (D.foeClass || "ranger"), cx + 110, SHOP_Y + 200, 130, true, { t: uiT + 1, alpha: 0.55 + Math.sin(uiT * 3) * 0.25 });
+            txt("VS", cx, SHOP_Y + 122, "#ffd66b", 22, "center", true);
+            fit(`[${D.foe}] 님이 배낭을 꾸미는 중${".".repeat(1 + Math.floor(uiT * 2) % 3)}`, cx, SHOP_Y + 210, "#f4eefb", 14, "center", true, SHOP_W - 50);
+            if (foeSlow()) {
+                btn("gold", FORFEIT_BTN.x, FORFEIT_BTN.y, FORFEIT_BTN.w, FORFEIT_BTN.h);
+                txt("기다리지 않고 끝내기", cx, FORFEIT_BTN.y + 13, "#1d1a26", 13, "center", true);
+            }
+        }
+        function drawDuelOver() {
+            ctx.fillStyle = "#0a0605b0"; ctx.fillRect(0, 48, W, H - 48);
+            const won = D.res !== "lose";
+            if (won) { glow(W / 2, 200, 420, "#ffc040", 0.35); motes(0, 40, W, H - 40, uiT * 2, "#ffd66b", 60); }
+            panel(W / 2 - 262, 108, 524, 416, "panel", 28);
+            txt(won ? "👑 친구 대전 승리!" : "💀 친구 대전 패배", W / 2, 140, won ? "#ffd66b" : "#ff9a9a", 25, "center", true);
+            fit(D.badFoe ? "상대의 배낭 정보가 올바르지 않아 대전을 끝냈습니다." : D.res === "left" ? "상대가 나갔거나 응답이 없어 대전이 끝났습니다." : `${S.round}라운드 만에 승부가 났습니다.`, W / 2, 180, "#e8d8b0", 13, "center", true, 480);
+            person("hero_" + S.classId, W / 2 - 130, 400, 190, false, { t: uiT, rot: won ? 0 : -0.12 });
+            person("hero_" + (D.foeClass || "ranger"), W / 2 + 130, 400, 190, true, { t: uiT + 1, rot: won ? -0.12 : 0 });
+            txt(`${S.wins} : ${5 - S.lives}`, W / 2, 280, "#ffd66b", 34, "center", true);
+            fit(myNick(), W / 2 - 130, 412, "#b8f0b8", 14, "center", true, 200); fit(D.foe, W / 2 + 130, 412, "#ffb0a0", 14, "center", true, 200);
+            const again = D.res !== "left" && !D.foeGone;
+            btn(again ? "red" : "off", DUEL_AGAIN.x, DUEL_AGAIN.y, DUEL_AGAIN.w, DUEL_AGAIN.h);
+            txt(again ? "⚔ 다시 대결" : "상대가 나갔습니다", DUEL_AGAIN.x + 98, 468, "#fff3d0", 14, "center", true);
+            btn("gold", DUEL_HOME.x, DUEL_HOME.y, DUEL_HOME.w, DUEL_HOME.h);
+            txt("처음으로", DUEL_HOME.x + 98, 468, "#1d1a26", 14, "center", true);
         }
 
         // 모루 제련 (같은 등급의 다른 아이템으로 1회 확정 변환)
@@ -2963,11 +3353,17 @@
                 return;
             }
 
-            // 1) 직업 선택 화면 (4직업 카드 + 오늘의 도전 토글)
+            if (duelClick(p)) return;
+
+            // 1) 직업 선택 화면 (4직업 카드 + 모드 단추)
             if (S.phase === "select") {
-                if (ptIn(p.x, p.y, { x: W / 2 - 155, y: 112, w: 310, h: 28 })) {
-                    dailyModeToggle = !dailyModeToggle;
+                const mi = MODES.findIndex((m, i) => ptIn(p.x, p.y, modeRect(i)));
+                if (mi >= 0) {
                     BpAudio.sfx("lock");
+                    const m = MODES[mi][0];
+                    if (m === "duel") openLobby("duel");
+                    else if (m === "online" && (mode === "online" || !myNick())) openLobby("online"); // 처음이거나 한 번 더 누르면 닉네임 창
+                    else mode = m;
                     return;
                 }
                 CLASSES.forEach((cls, idx) => {
@@ -3042,7 +3438,7 @@
                 // 전술 개입 버튼
                 if (S.phase === "battle" && battle && !battle.done && !battle.player.tacticUsed) {
                     if (ptIn(p.x, p.y, { x: 786, y: 50, w: 146, h: 30 })) {
-                        if (useTactic(battle.player, battle.enemy, battle.events)) BpAudio.sfx("tactic");
+                        if (!battle.duel && useTactic(battle.player, battle.enemy, battle.events)) BpAudio.sfx("tactic");
                         return;
                     }
                 }
@@ -3368,6 +3764,8 @@
 
         // 키보드 단축키 (Esc, F2, M 절대 침범 안 함)
         function onKey(e) {
+            if (lobbyEl) return;
+            if (e.key === "__duel") { if (D) BpAudio.sfx("error"); else openLobby("duel"); return; }
             const k = e.key;
             if (k === "k" || k === "K") { e.preventDefault(); showCodexModal = !showCodexModal; showVolModal = false; BpAudio.sfx("page"); }
             else if (k === "r" || k === "R") { e.preventDefault(); rotateActive(); }
@@ -3379,7 +3777,7 @@
                 e.preventDefault();
                 if (S.phase === "shop" && !drag) beginBattle();
                 else if (S.phase === "battle" && battle && !battle.done) {
-                    if (useTactic(battle.player, battle.enemy, battle.events)) BpAudio.sfx("tactic");
+                    if (!battle.duel && useTactic(battle.player, battle.enemy, battle.events)) BpAudio.sfx("tactic");
                 } else if (S.phase === "result") proceedNextRound();
             } else if (k === "1" || k === "2" || k === "3") {
                 if (S.phase === "battle" || S.phase === "result") { S.speedIdx = Number(k) - 1; BpAudio.sfx("lock"); }
@@ -3586,11 +3984,14 @@
                 btn("wood", 160, 12, 90, 27);
                 txt(cls ? cls.name : "", 206, 18, cls ? cls.col : "#fff", 13, "center", true);
 
-                txt(`R${S.round}${S.dailySeed ? "·일일" : ""}`, 260, 18, "#d7d0e8", 13.5, "left", true);
-                txt(`🏆 ${S.wins}/${S.targetWins}승`, 342, 18, "#ffd66b", 13.5, "left", true);
+                txt(`R${S.round}${S.dailySeed ? "·일일" : S.online ? "·온라인" : ""}`, 260, 18, "#d7d0e8", 13.5, "left", true);
+                if (D) fit(`⚔ 나 ${S.wins} : ${5 - S.lives} ${D.foe}  (5승 먼저)`, 310, 18, "#ffd66b", 13.5, "left", true, 270);
+                else {
+                txt(`🏆 ${S.wins}/${S.targetWins}승`, S.online ? 352 : 342, 18, "#ffd66b", 13.5, "left", true);
                 let hearts = "";
                 for (let i = 0; i < 5; i++) hearts += i < S.lives ? "♥" : "♡";
                 txt(`목숨 ${hearts}`, 454, 17, "#ff6b81", 13.5, "left", true);
+                }
                 btn("wood", 592, 11, 102, 29);
                 txt(`🪙 ${S.gold} G`, 643, 18, "#ffd66b", 14, "center", true);
             }
@@ -3603,13 +4004,19 @@
         function drawSelectScreen() {
             rrect(W / 2 - 300, 52, 600, 56, 10, "#120c0aa0");
             txt("⚔ 출전할 모험가를 선택하세요 ⚔", W / 2, 58, "#ffe6a8", 22, "center", true);
-            txt("가방을 넓히고 별(★) 시너지 · 24종 조합식 · 5라운드 전직 유물로 10승에 도전합니다!", W / 2, 90, "#9f97b8", 13, "center");
+            const mh = D ? -1 : MODES.findIndex((m, i) => ptIn(mouse.x, mouse.y, modeRect(i)));
+            txt(D ? "두 사람의 상점에는 같은 물건이 나옵니다 · 5승을 먼저 하면 이깁니다" : mh >= 0 ? MODES[mh][2] : mode === "online" ? `다른 사람의 배낭과 겨룹니다 · 닉네임 ${myNick()}` : mode === "daily" ? `오늘의 도전 (${todaySeedInfo().label}) · 모두 같은 상점과 상대` : "가방을 넓히고 별(★) 시너지 · 24종 조합식 · 5라운드 전직 유물로 10승에 도전합니다!", W / 2, 90, "#9f97b8", 13, "center");
 
-            // 오늘의 도전 토글 단추
-            const td = todaySeedInfo();
-            const dBox = { x: W / 2 - 155, y: 112, w: 310, h: 28 };
-            btn(dailyModeToggle ? "red" : "wood", dBox.x, dBox.y, dBox.w, dBox.h);
-            txt(dailyModeToggle ? `📅 오늘의 도전 ON (${td.label} 고정 상점·대진)` : "📅 일반 모험 모드 (누르면 오늘의 도전 ON)", W / 2, 119, dailyModeToggle ? "#ffd66b" : "#bdb5d6", 12, "center", true);
+            if (D && D.st !== "host") { // 친구 대전: 직업 고르기
+                const wait = D.st === "pickwait";
+                rrect(W / 2 - 300, 111, 600, 31, 6, "#6a1a28e0", "#ffd66b", 1.4);
+                fit(wait ? `[${D.foe}] 님이 직업을 고르는 중입니다…` : D.g > 1 ? `⚔ [${D.foe}] 님과 다시 대결 · 직업을 고르세요` : `⚔ [${D.foe}] 님과 친구 대전 · 직업을 고르세요 (⏱ ${secsLeft()}초)`, W / 2, 118, "#fff3d0", 13.5, "center", true, 580);
+                if (wait && foeSlow()) { btn("wood", W / 2 - 100, 548, 200, 36); txt("그만 기다리기", W / 2, 558, "#f4eefb", 13, "center", true); }
+            } else MODES.forEach(([id, label], i) => {
+                const r = modeRect(i), on = mode === id;
+                btn(on ? "gold" : id === "duel" || id === "online" ? "blue" : "wood", r.x, r.y, r.w, r.h);
+                fit(label, r.x + r.w / 2, r.y + 8, on ? "#1d1a26" : "#f4eefb", 12.5, "center", true, r.w - 14);
+            });
 
             CLASSES.forEach((cls, idx) => {
                 const x = 34 + idx * 228, y = 150, w = 214, h = 382;
@@ -3858,7 +4265,7 @@
             const hovF = ptIn(mouse.x, mouse.y, bFight);
             glow(bFight.x + bFight.w / 2, bFight.y + 20, 95, "#ff9a3a", 0.25 + Math.sin(uiT * 3) * 0.1);
             btn(hovF ? "gold" : "red", bFight.x, bFight.y, bFight.w, bFight.h);
-            txt("⚔ 결투 시작! (Space)", bFight.x + 83, bFight.y + 11, hovF ? "#1c1524" : "#fff0c8", 14, "center", true);
+            txt(`${D ? "⚔ 준비 완료 (Space)" : "⚔ 결투 시작! (Space)"}`, bFight.x + 83, bFight.y + 11, hovF ? "#1c1524" : "#fff0c8", 14, "center", true);
 
             panel(SHOP_X - 5, SHOP_Y - 5, SHOP_W + 10, SHOP_H + 10);
             const npc = SHOP_NPCS[shopNpcIdx % SHOP_NPCS.length];
@@ -3963,7 +4370,7 @@
             const at = (x, y, w, h) => ptIn(mouse.x, mouse.y, { x, y, w, h });
             if (drag) c = "grabbing";
             else if (showCodexModal || showVolModal || at(792, 12, 142, 26)) c = "pointer";
-            else if (S.phase === "select") c = at(34, 150, 898, 382) || at(W / 2 - 155, 112, 310, 28) ? "pointer" : c;
+            else if (S.phase === "select") c = at(34, 150, 898, 382) || at(W / 2 - 312, 111, 624, 31) ? "pointer" : c;
             else if (S.phase === "shop") {
                 if (hoverItem && hoverItem.price === undefined) c = "grab";
                 else if (hoverItem) c = S.gold >= hoverItem.price ? "grab" : "not-allowed";
@@ -4060,10 +4467,10 @@
             });
 
             const cls = CLASSES.find((c) => c.id === S.classId);
-            const canTac = S.phase === "battle" && !battle.done && !battle.player.tacticUsed;
+            const canTac = S.phase === "battle" && !battle.done && !battle.player.tacticUsed && !battle.duel;
             if (canTac) glow(859, 65, 95, "#b06aff", 0.3 + Math.sin(uiT * 4) * 0.12);
             btn(canTac ? "purple" : "off", 784, 49, 150, 32);
-            txt(canTac ? `⚡ ${cls.tactic.name}(Space)` : "⚡ 전술 사용됨", 859, 58, canTac ? "#fff" : "#787091", 11.5, "center", true);
+            txt(canTac ? `⚡ ${cls.tactic.name}(Space)` : battle.duel && !battle.player.tacticUsed ? "⚡ 위기 때 자동 발동" : "⚡ 전술 사용됨", 859, 58, canTac ? "#fff" : "#787091", 11.5, "center", true);
 
             // 전투 무대: 라운드에 따라 성 안뜰 → 숲 유적 → 용암 왕좌
             const akey = ["arena_castle", "arena_forest", "arena_lava"][Math.floor((S.round - 1) / 2) % 3];
@@ -4115,7 +4522,7 @@
                         : battle.player.stam < 1.0 ? "패인: 스태미나 부족 → 바나나/질풍 물약 추천"
                         : "패인: 화력·방어 부족 → 조합/유물 시너지 강화 추천");
                 btn(battle.win ? "green" : "red", SHOP_X + 12, SHOP_Y + 252, 298, 52);
-                txt(battle.win ? "🏆 결투 승리! 트로피 +1" : "💔 결투 패배… 목숨 -1", SHOP_X + 161, SHOP_Y + 257, battle.win ? "#88ffad" : "#ff94a6", 14, "center", true);
+                txt(battle.duel ? (battle.win ? "🏆 라운드 승리!" : "💔 라운드 패배…") : battle.win ? "🏆 결투 승리! 트로피 +1" : "💔 결투 패배… 목숨 -1", SHOP_X + 161, SHOP_Y + 257, battle.win ? "#88ffad" : "#ff94a6", 14, "center", true);
                 fit(insight, SHOP_X + 161, SHOP_Y + 281, "#fff4dc", 10.5, "center", true, 280);
 
                 const nb = { x: 754, y: 356, w: 168, h: 42 };
@@ -4497,7 +4904,10 @@
                 const mult = [1, 2, 4][S.speedIdx] || 1;
                 const steps = mult * 2;
                 const subDt = (rawDt * mult) / steps;
-                for (let i = 0; i < steps; i++) stepCombat(battle, subDt, Math.random);
+                if (battle.duel) { // 화면 속도와 상관없이 1/60초씩 똑같이 나눠 계산
+                    battle.acc += rawDt * mult;
+                    while (battle.acc >= 1 / 60 && !battle.done) { battle.acc -= 1 / 60; stepCombat(battle, 1 / 60, battle.rng); }
+                } else for (let i = 0; i < steps; i++) stepCombat(battle, subDt, Math.random);
                 flushBattleEvents();
                 battle.pShake = Math.max(0, battle.pShake - rawDt);
                 battle.eShake = Math.max(0, battle.eShake - rawDt);
@@ -4569,6 +4979,7 @@
             } else {
                 drawBackpackGrid(ts / 1000);
                 if (S.phase === "shop") drawShopPanel();
+                else if (S.phase === "duelwait") drawDuelWait();
                 else if (S.phase === "battle" || S.phase === "result") drawBattleStage();
                 drawTrayAndTooltip(); ink = false;
 
@@ -4603,8 +5014,10 @@
                     ctx.globalAlpha = Math.min(1, ft.life * 2.5); txt(ft.text, ft.x, ft.y, ft.col, 16, "center", true); ctx.globalAlpha = 1;
                 }
 
-                if (S.phase === "gameover") drawGameOver();
+                if (S.phase === "gameover") { if (D) drawDuelOver(); else drawGameOver(); }
             }
+
+            drawDuelBar();
 
             // 상단 알림 배너
             if (bannerTimer > 0 && bannerText) {
@@ -4623,6 +5036,10 @@
             updateScoreUI();
             BpAudio.playBgm("shop_bgm");
         } else BpAudio.playBgm("title_bgm");
+        const onHide = () => leaveDuel(true);
+        window.addEventListener("pagehide", onHide);
+        const invite = typeof GameHub !== "undefined" && GameHub.web && /[?&]room=(\d{6})\b/.exec(location.search); // 초대 링크로 들어옴
+        if (invite) { history.replaceState(null, "", location.pathname); openLobby("duel", invite[1]); }
         raf = requestAnimationFrame(frame);
 
         return {
@@ -4630,6 +5047,8 @@
                 running = false;
                 cancelAnimationFrame(raf);
                 BpAudio.stopBgm();
+                leaveDuel(); closeLobby();
+                window.removeEventListener("pagehide", onHide);
                 if (nickEl) { nickEl.remove(); nickEl = null; }
                 if (fitRo) fitRo.disconnect();
                 canvas.removeEventListener("mousedown", onMouseDown);
@@ -4637,7 +5056,10 @@
                 window.removeEventListener("mouseup", onMouseUp);
             },
             key: onKey,
+            inDuel: () => !!D,
+            quitDuel,
             buttons: [
+                { label: "친구 대전", title: "방 번호로 친구와 겨루기", key: "__duel" },
                 { label: "도감·조합(K)", title: "K", key: "k" },
                 { label: "새 모험", title: "직업 다시 고르기", key: "__new" },
             ],
@@ -4651,7 +5073,7 @@
         window.__BackpackEngine = {
             ITEMS, RECIPES, CLASSES, RARITY, TAG_INFO, SHOP_NPCS, ENEMY_ROSTER,
             getRotShape, checkPlacement, evalStars, findCraftPairs,
-            createFighter, stepCombat, useTactic, generateEnemyBuild, rollShopSlot, makeSeededRng,
+            createFighter, stepCombat, useTactic, unpackBuild, packList, generateEnemyBuild, rollShopSlot, makeSeededRng,
         };
     }
 
@@ -4667,7 +5089,8 @@
                 "【조작】 마우스 드래그: 구매 · 배치 · 판매 · 제련  |  우클릭 또는 R: 회전  |  Z: 되돌리기  |  Tab: 가방만 이동  |  D: 새로고침  |  K: 조합식 사전 & 도감  |  Space: 결투 시작 / 전술 스킬 / 다음 라운드",
                 "【별(★) 시너지 · 조합 · 5라운드 유물】 아이템의 별 위치에 조건에 맞는 장비를 두면 강화되며, 조합 재료가 맞닿으면 황금 실선(✦조합!)이 생기고 다음 라운드에 상위 장비로 합체됩니다. 5라운드에는 전용 전설 유물을 무료로 선택합니다!",
                 "【운 보정 & 미터기】 상점의 [희망 태그 집중]과 [⚒ 제련 모루]로 원하는 빌드를 완성하고, 전투 중 우측 하단 미터기에서 각 장비의 딜·방어·회복 기여도를 확인하세요.",
-                "【온라인 순위】 모험이 끝나면 닉네임을 적고 [순위에 올리기]를 누르세요. 닉네임·점수·직업·승수·라운드·남은 목숨만 올라가며, 누르지 않으면 아무것도 올라가지 않습니다. 순위는 도감(K)의 [온라인 순위]에서도 볼 수 있습니다. 인터넷이 없어도 게임은 그대로 됩니다.",
+                "【사람과 겨루기】 온라인 결투: 같은 라운드에서 다른 사람이 만든 배낭과 싸웁니다. 전투를 시작할 때 내 닉네임·직업·배낭이 올라갑니다.  |  친구 대전: 방을 만들어 6자리 번호나 초대 링크를 친구에게 알려 주세요. 상점 물건은 두 사람이 같고, 전술은 체력이 55% 이하가 되면 자동으로 나갑니다. 5승을 먼저 하면 이깁니다.",
+                "【온라인 순위】 모험이 끝나면 닉네임을 적고 [순위에 올리기]를 누르세요. 닉네임·점수·직업·승수·라운드·남은 목숨만 순위에 올라가며, 누르지 않으면 순위에 올라가지 않습니다. 순위는 도감(K)의 [온라인 순위]에서도 볼 수 있습니다. 인터넷이 없어도 게임은 그대로 됩니다.",
             ].join("\n\n"),
             icon(ctx, s) {
                 ctx.fillStyle = "#252136"; ctx.fillRect(0, 0, s, s);
@@ -4682,6 +5105,7 @@
                 const inst = startGame(api);
                 const origKey = inst.key;
                 inst.key = (e) => {
+                    if (e.key === "__new" && inst.inDuel()) { if (confirm("친구 대전에서 나갈까요? 상대의 승리가 됩니다.")) inst.quitDuel(); return; }
                     if (e.key === "__new") {
                         if (confirm("현재 진행 중인 배낭 여정을 마치고 새 직업을 선택할까요?")) {
                             try { localStorage.removeItem(SAVE_KEY); } catch { /* 무시 */ }
