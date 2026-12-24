@@ -2689,6 +2689,7 @@
                 S.nextUid = Math.max(1, Number(d.nextUid) || 100);
                 S.bags = validBags;
                 S.items = validItems;
+                for (const it of S.items) if (!it.inGrid && !(it.sx >= TRAY_X && it.sx <= TRAY_X + TRAY_W && it.sy >= TRAY_Y && it.sy <= 554)) assignStoragePos(it);
                 S.shop = validShop;
                 S.speedIdx = Math.max(0, Math.min(2, Number(d.speedIdx) || 0));
                 S.phase = S.round >= 5 && !S.relicChosen ? "relic" : "shop";
@@ -2704,9 +2705,11 @@
         function assignStoragePos(inst) {
             inst.inGrid = false;
             const tray = S.items.filter((x) => !x.inGrid && x.uid !== inst.uid);
-            const idx = tray.length;
-            inst.sx = 44 + (idx % 8) * 62;
-            inst.sy = 456 + Math.floor(idx / 8) * 58;
+            for (let i = 0; ; i++) { // 8칸 × 3줄, 다 차면 반 칸 비껴서 겹쳐 놓음
+                const half = Math.floor(i / 24) % 2 ? 23 : 0;
+                const sx = 58 + (i % 8) * 46 + half, sy = 460 + (Math.floor(i / 8) % 3) * 47;
+                if (i >= 48 || !tray.some((x) => Math.abs(x.sx - sx) < 20 && Math.abs(x.sy - sy) < 20)) { inst.sx = sx; inst.sy = sy; return; }
+            }
         }
 
         function initNewRun(classId) {
@@ -2816,6 +2819,36 @@
             BpAudio.sfx("door");
         }
 
+        // 인접 조합 체크 및 합체
+        function craftAdjacent() {
+            const pairs = findCraftPairs(S.items);
+            const craftedNames = [];
+            for (const pr of pairs) {
+                const keepX = pr.a.x, keepY = pr.a.y;
+                S.items = S.items.filter((it) => it.uid !== pr.a.uid && it.uid !== pr.b.uid);
+                const newInst = { uid: S.nextUid++, itemId: pr.out, x: keepX, y: keepY, rot: 0, inGrid: true };
+                // 원래 자리에 들어가면 그대로 두고, 크기가 커져 안 들어가면 가방 안 빈 자리 탐색 후 보관함으로
+                let placed = false;
+                for (let r = 0; r < 4 && !placed; r++) {
+                    const chk = checkPlacement(pr.out, r, keepX, keepY, S.bags, S.items, newInst.uid);
+                    if (chk.ok && !chk.swapItem) { newInst.rot = r; placed = true; }
+                }
+                for (let y = 0; y < GH && !placed; y++) {
+                    for (let x = 0; x < GW && !placed; x++) {
+                        for (let r = 0; r < 4 && !placed; r++) {
+                            const chk = checkPlacement(pr.out, r, x, y, S.bags, S.items, newInst.uid);
+                            if (chk.ok && !chk.swapItem) { newInst.x = x; newInst.y = y; newInst.rot = r; placed = true; }
+                        }
+                    }
+                }
+                if (!placed) assignStoragePos(newInst);
+                S.items.push(newInst);
+                unlockCodex([pr.out]);
+                craftedNames.push(ITEMS[pr.out].name);
+            }
+            return craftedNames;
+        }
+
         // 전투 종료 후 다음 라운드 전환 + 인접 조합 합체 실행!
         function proceedNextRound() {
             if (!battle) return;
@@ -2854,32 +2887,7 @@
                 return;
             }
 
-            // 인접 조합 체크 및 합체
-            const pairs = findCraftPairs(S.items);
-            const craftedNames = [];
-            for (const pr of pairs) {
-                const keepX = pr.a.x, keepY = pr.a.y;
-                S.items = S.items.filter((it) => it.uid !== pr.a.uid && it.uid !== pr.b.uid);
-                const newInst = { uid: S.nextUid++, itemId: pr.out, x: keepX, y: keepY, rot: 0, inGrid: true };
-                // 원래 자리에 들어가면 그대로 두고, 크기가 커져 안 들어가면 가방 안 빈 자리 탐색 후 보관함으로
-                let placed = false;
-                for (let r = 0; r < 4 && !placed; r++) {
-                    const chk = checkPlacement(pr.out, r, keepX, keepY, S.bags, S.items, newInst.uid);
-                    if (chk.ok && !chk.swapItem) { newInst.rot = r; placed = true; }
-                }
-                for (let y = 0; y < GH && !placed; y++) {
-                    for (let x = 0; x < GW && !placed; x++) {
-                        for (let r = 0; r < 4 && !placed; r++) {
-                            const chk = checkPlacement(pr.out, r, x, y, S.bags, S.items, newInst.uid);
-                            if (chk.ok && !chk.swapItem) { newInst.x = x; newInst.y = y; newInst.rot = r; placed = true; }
-                        }
-                    }
-                }
-                if (!placed) assignStoragePos(newInst);
-                S.items.push(newInst);
-                unlockCodex([pr.out]);
-                craftedNames.push(ITEMS[pr.out].name);
-            }
+            const craftedNames = craftAdjacent();
 
             S.round++;
             shopNpcIdx = (S.round - 1) % SHOP_NPCS.length;
@@ -3242,7 +3250,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             const focusCands = S.focusTag ? cands.filter((it) => it.tags.includes(S.focusTag)) : [];
             const pool = focusCands.length ? focusCands : cands;
             if (!pool.length) return false;
-            pushUndo();
+            undoStack = []; // 제련 결과는 되돌릴 수 없음
             const pick = pool[Math.floor(Math.random() * pool.length)];
             inst.itemId = pick.id;
             inst.rot = 0;
@@ -3303,6 +3311,17 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                     if (gx < 0 || gx >= GW || gy < 0 || gy >= GH || !bagMap[gy][gx]) { ok = false; break; }
                 }
                 if (!ok) assignStoragePos(it);
+            }
+        }
+
+        // 같은 칸을 두 장비가 차지하면 나중 것을 보관함으로 (first 의 장비가 우선)
+        function evacuateOverlaps(first) {
+            const taken = new Set();
+            for (const it of [...first, ...S.items.filter((x) => !first.includes(x))]) {
+                if (!it.inGrid) continue;
+                const cells = getRotShape(it.itemId, it.rot).cells.map(([dx, dy]) => `${it.x + dx},${it.y + dy}`);
+                if (cells.some((k) => taken.has(k))) assignStoragePos(it);
+                else cells.forEach((k) => taken.add(k));
             }
         }
 
@@ -3394,6 +3413,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 return;
             }
             if (e.button !== 0) return;
+            if (drag) cancelDrag(); // 이전 끌기가 끝나지 않았으면 제자리에 돌려놓음
 
             // 도감 & 조합 사전 팝업 클릭 처리
             if (showCodexModal) {
@@ -3491,12 +3511,16 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 if (S.wins >= 10 && S.targetWins === 10 && S.lives > 0 && ptIn(p.x, p.y, { x: W / 2 - 210, y: 454, w: 196, h: 44 })) {
                     S.targetWins = 15;
                     S.phase = "shop";
+                    craftAdjacent();
                     S.round++;
+                    S.rerollsThisRound = 0; S.anvilUsed = false; undoStack = []; battle = null;
             shopNpcIdx = (S.round - 1) % SHOP_NPCS.length;
             shopNpcLine = SHOP_NPCS[shopNpcIdx].idle[0];
             shopNpcTimer = 0;
                     S.gold += 12;
                     refreshShop(S, true);
+                    if (S.online) Ghost.find(S.round, S.wins);
+                    updateScoreUI();
                     BpAudio.playBgm("shop_bgm");
                     saveRun();
                     return;
@@ -3561,6 +3585,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 // 상점 새로고침 버튼
                 if (ptIn(p.x, p.y, { x: SHOP_X + 12, y: 204 + SHOP_Y, w: 130, h: 36 })) {
                     if (refreshShop(S, false)) {
+                        undoStack = []; // 새로 본 상점은 되돌릴 수 없음
                         shopNpcLine = ["새 물건 가져왔어요!", "이번 진열은 어때요?", "좋은 게 떴을지도?"][Math.floor(Math.random() * 3)];
                         shopNpcTimer = 0;
                     }
@@ -3769,6 +3794,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                         d.obj.x = anc.gx; d.obj.y = anc.gy; d.obj.rot = d.rot; d.obj.inGrid = true;
                         S.bags.push(d.obj);
                         evacuateUnsupportedItems();
+                        evacuateOverlaps(d.riders || []);
                         BpAudio.sfx("place");
                         saveRun();
                         return;
@@ -3857,11 +3883,12 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             if (e.key === "__duel") { if (D) BpAudio.sfx("error"); else openLobby("duel"); return; }
             const k = e.key;
             if (k === "k" || k === "K") { e.preventDefault(); showCodexModal = !showCodexModal; showVolModal = false; BpAudio.sfx("page"); }
+            else if (showCodexModal || showVolModal) { if (k === " " || k === "Tab") e.preventDefault(); return; } // 창 뒤에서 게임이 움직이지 않게
             else if (k === "r" || k === "R") { e.preventDefault(); rotateActive(); }
             else if (k === "z" || k === "Z") { e.preventDefault(); popUndo(); }
             else if (k === "q" || k === "Q") { if (S.phase === "shop" && !drag) { e.preventDefault(); autoPackTray(); } }
             else if (k === "Tab") { if (S.phase === "shop") { e.preventDefault(); bagOnlyMode = !bagOnlyMode; BpAudio.sfx("lock"); } }
-            else if (k === "d" || k === "D") { if (S.phase === "shop" && !drag) { e.preventDefault(); refreshShop(S, false); saveRun(); } }
+            else if (k === "d" || k === "D") { if (S.phase === "shop" && !drag) { e.preventDefault(); if (refreshShop(S, false)) undoStack = []; saveRun(); } }
             else if (k === " ") {
                 e.preventDefault();
                 if (S.phase === "shop" && !drag) beginBattle();
