@@ -5097,8 +5097,8 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 else if (S.phase === "battle" || S.phase === "result") drawBattleStage();
                 drawTrayAndTooltip(); ink = false;
 
-                // 드래그 중인 아이템 마우스 커서 위 렌더링
-                if (drag) {
+                // 드래그 중인 아이템 마우스 커서 위 렌더링 (폰 세로 화면은 웹 껍데기가 손가락 위치에 그림)
+                if (drag && !(typeof GameHub !== "undefined" && GameHub.portrait)) {
                     const ic = getCachedIcon(drag.itemId, drag.rot);
                     if (ic) {
                         ctx.save();
@@ -5170,6 +5170,8 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 window.removeEventListener("mouseup", onMouseUp);
             },
             key: onKey,
+            // 폰 세로 화면에서 화면 조각을 다시 배치할 때 쓰는 상태
+            view: () => ({ phase: S.phase, duel: !!D, modal: showCodexModal ? "codex" : showVolModal ? "vol" : "", drag: drag ? getCachedIcon(drag.itemId, drag.rot) : null }),
             inDuel: () => !!D,
             quitDuel,
             buttons: [

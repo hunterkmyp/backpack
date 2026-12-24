@@ -13,6 +13,7 @@
 <meta name="theme-color" content="#17100c">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
 <link rel="icon" href="img/icon.png">
 <link rel="apple-touch-icon" href="img/icon.png">
 <style>
@@ -27,8 +28,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17100c;color:#f0e2c0;
 #help{position:fixed;inset:0;z-index:10000;display:none;align-items:center;justify-content:center;background:#000a}
 #help>div{max-width:640px;max-height:84vh;overflow:auto;margin:12px;padding:18px 20px;background:#ecd9ab;color:#2a1a10;border:3px solid #8a5a20;border-radius:6px;white-space:pre-line;line-height:1.6;font-size:14px}
 #help button{font:inherit;margin-top:12px;padding:6px 16px;background:#8a2030;color:#fff;border:0;border-radius:4px;cursor:pointer}
-#turn{display:none;position:fixed;inset:0;z-index:10001;background:#17100c;align-items:center;justify-content:center;text-align:center;font-size:18px;line-height:1.7}
-@media (pointer:coarse) and (orientation:portrait){#turn{display:flex}}
+#view{display:none}
+body.portrait #bar{flex-wrap:wrap;justify-content:center;font-size:12px;padding:max(3px,env(safe-area-inset-top)) 4px 3px}
+body.portrait #bar{gap:4px}
+body.portrait #bar a,body.portrait #bar button{padding:5px 5px;font-size:11.5px}
+body.portrait #score{display:none}
+body.portrait #game{position:relative;overflow:hidden}
+body.portrait #game canvas:not(#view){position:absolute;left:0;top:0;visibility:hidden}
+body.portrait #view{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-touch-callout:none}
+#tip{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:9000;display:none;padding:10px 12px;background:#ecd9ab;color:#2a1a10;border:2px solid #8a5a20;border-radius:6px;font-size:13px;text-align:center}
 @media (max-height:480px){#app{flex-direction:row}#bar{flex-direction:column;justify-content:center;align-items:stretch;padding:4px;padding-left:max(4px,env(safe-area-inset-left));border:0;border-right:1px solid #6e4a2a;font-size:11px;text-align:center}#bar a,#bar button{padding:7px 5px}#score{display:none}#game{min-width:0}}
 </style>
 </head>
@@ -46,7 +54,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17100c;color:#f0e2c0;
   <div id="game"></div>
 </div>
 <div id="help"><div><span id="helpText"></span><br><button>닫기</button></div></div>
-<div id="turn">휴대폰을 가로로 돌려 주세요<br><small>배낭과 상점이 넓게 보입니다</small></div>
+<div id="tip"></div>
 <script>
 // 본 프로그램(hub.js) 없이 이 게임만 띄우는 껍데기
 "use strict";
@@ -83,14 +91,113 @@ drawMute();
 $("bMute").onclick = setMute;
 $("bNew").onclick = () => inst.key({ key: "__new" });
 $("bDuel").onclick = () => inst.key({ key: "__duel" });
-$("bFull").onclick = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.("landscape").catch(() => {})).catch(() => {}); };
+const root = document.documentElement, fsReq = root.requestFullscreen || root.webkitRequestFullscreen;
+const fsOn = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const goFull = () => { try { const r = fsReq.call(root, { navigationUI: "hide" }); if (r && r.catch) r.catch(() => {}); } catch { /* 무시 */ } };
+$("bFull").onclick = () => { if (fsOn()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else if (fsReq) goFull(); else tip(); };
+// 폰: 화면을 건드리면 전체 화면으로. 지원하지 않는 브라우저(아이폰 사파리)는 홈 화면에 추가를 안내
+const phone = matchMedia("(pointer:coarse)").matches;
+const installed = matchMedia("(display-mode: fullscreen),(display-mode: standalone)").matches || navigator.standalone === true;
+let tipTimer = 0;
+function tip() { $("tip").textContent = "전체 화면으로 하려면: 공유 단추 → [홈 화면에 추가] → 그 아이콘으로 열기"; $("tip").style.display = "block"; clearTimeout(tipTimer); tipTimer = setTimeout(() => ($("tip").style.display = "none"), 7000); }
+if (phone && !installed) {
+  if (fsReq) addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && !fsOn() && e.target.id !== "bFull") goFull(); }, true);
+  else tip();
+}
 $("bHelp").onclick = () => { $("helpText").textContent = def.help + "\n\n【폰 조작】 손가락으로 끌어서 놓습니다. 끄는 동안 다른 손가락으로 화면을 톡 누르면 회전합니다. 살짝 누르면 설명이 보입니다."; $("help").style.display = "flex"; };
 $("help").onclick = (e) => { if (e.target === $("help") || e.target.tagName === "BUTTON") $("help").style.display = "none"; };
 for (const b of document.querySelectorAll("#bar button")) b.addEventListener("click", () => b.blur());
 
+// ---- 폰 세로 화면: 게임이 그린 가로 화면(960×600)을 조각내어 위아래로 다시 배치 ----
+// 조각 = [원본 x, y, 너비, 높이, 놓을 x, 놓을 너비]  (세로 화면 너비는 500 기준)
+let pieces = [], fit = { k: 1, x: 0, y: 0 }, turned = false, finger = null;
+function layout(v) {
+  const rows = [], row = (...p) => rows.push(p);
+  const top = [8, 4, 692, 40, 0, 500], grid = [24, 88, 394, 314, 20, 460], banner = [170, 402, 620, 24, 3, 494];
+  const menu = [786, 8, 158, 34, 6, 186], quit = [696, 10, 88, 31, 198, 66], start = [762, 46, 174, 42, 270, 224];
+  const info = [434, 424, 502, 156, 3, 494], stage = [434, 92, 502, 311, 3, 494];
+  row(top);
+  const bar = (...more) => row(menu, ...(v.duel ? [quit] : []), ...more);
+  if (v.phase === "select") {
+    bar(); row([230, 52, 500, 58, 0, 500]);
+    for (const i of [0, 2]) row([168 + i * 157, 111, 153, 31, 4, 244], [325 + i * 157, 111, 153, 31, 252, 244]);
+    for (const i of [0, 2]) row([34 + i * 228, 150, 214, 382, 4, 244], [262 + i * 228, 150, 214, 382, 252, 244]);
+  } else if (v.phase === "shop") {
+    bar(start); row([28, 50, 418, 38, 3, 494]); if (v.duel) row([452, 48, 304, 35, 98, 304]);
+    row(grid); row(banner); row([434, 92, 502, 311, 3, 494]); row([28, 424, 386, 156, 57, 386]); row(info);
+  } else if (v.phase === "relic") {
+    bar(); if (v.duel) row([452, 48, 304, 35, 98, 304]); row([230, 60, 500, 92, 0, 500]); row([196, 156, 264, 320, 3, 245], [500, 156, 264, 320, 252, 245]);
+  } else if (v.phase === "battle" || v.phase === "result" || v.phase === "duelwait") {
+    bar(); row([24, 48, 390, 36, 5, 490]); if (v.phase !== "duelwait") row([636, 48, 300, 36, 100, 300]);
+    row(stage); row(banner); row(grid); if (v.phase !== "duelwait") row(info);
+  } else { // 끝 화면
+    bar(); row([216, 100, 528, 426, 0, 500]); if (!v.duel) row([750, 106, 200, 420, 120, 260]);
+  }
+  let y = 4; const out = [];
+  for (const r of rows) {
+    let h = 0;
+    for (const [sx, sy, sw, sh, dx, dw] of r) { const dh = (sh * dw) / sw; h = Math.max(h, dh); out.push({ sx, sy, sw, sh, dx, dy: y, dw, dh }); }
+    y += h + 4;
+  }
+  return { out, h: y };
+}
+const source = () => box.querySelector("canvas:not(#view)");
+// 손가락이 닿은 세로 화면 위치 → 원본 게임 화면의 마우스 위치
+function toGame(t) {
+  if (!document.body.classList.contains("portrait")) return { clientX: t.clientX, clientY: t.clientY };
+  const view = $("view").getBoundingClientRect(), r = source().getBoundingClientRect();
+  let x = t.clientX - view.left, y = t.clientY - view.top, gx = -100, gy = -100;
+  finger = { x, y };
+  x = (x - fit.x) / fit.k; y = (y - fit.y) / fit.k;
+  if (turned) { const p = pieces[0]; if (y >= 0 && y <= p.sw && x >= 0 && x <= p.sh) { gx = p.sx + y; gy = p.sy + (p.sh - x); } }
+  else for (const p of pieces) if (x >= p.dx && x <= p.dx + p.dw && y >= p.dy && y <= p.dy + p.dh) { gx = p.sx + ((x - p.dx) / p.dw) * p.sw; gy = p.sy + ((y - p.dy) / p.dh) * p.sh; }
+  return { clientX: r.left + (gx / 960) * r.width, clientY: r.top + (gy / 600) * r.height };
+}
+function startPortrait() {
+  const view = document.createElement("canvas"); view.id = "view";
+  const ctx = view.getContext("2d"), mq = matchMedia("(orientation:portrait) and (pointer:coarse)");
+  const draw = () => {
+    requestAnimationFrame(draw);
+    const on = mq.matches;
+    if (on !== document.body.classList.contains("portrait")) {
+      document.body.classList.toggle("portrait", on); GameHub.portrait = on;
+      dispatchEvent(new Event("resize"));
+    }
+    if (!on || !inst) return;
+    if (view.parentElement !== box) box.append(view);
+    const src = source(), v = inst.view(), d = Math.min(3, devicePixelRatio || 1), w = box.clientWidth, h = box.clientHeight;
+    if (view.width !== Math.round(w * d) || view.height !== Math.round(h * d)) { view.width = Math.round(w * d); view.height = Math.round(h * d); }
+    ctx.setTransform(d, 0, 0, d, 0, 0); ctx.fillStyle = "#17100c"; ctx.fillRect(0, 0, w, h);
+    ctx.imageSmoothingQuality = "high";
+    const k2 = src.width / 960, cut = (p, x, y, dw, dh) => ctx.drawImage(src, p.sx * k2, p.sy * k2, p.sw * k2, p.sh * k2, x, y, dw, dh);
+    turned = v.modal === "codex";
+    if (turned) { // 도감은 넓어서 눕혀서 보여 줌 (폰을 옆으로 기울여 보기)
+      const p = { sx: 64, sy: 54, sw: 832, sh: 508 }; pieces = [p];
+      const k = Math.min(w / p.sh, h / p.sw); fit = { k, x: (w - p.sh * k) / 2, y: (h - p.sw * k) / 2 };
+      ctx.save(); ctx.translate(fit.x + p.sh * k, fit.y); ctx.rotate(Math.PI / 2); cut(p, 0, 0, p.sw * k, p.sh * k); ctx.restore();
+    } else {
+      let L;
+      if (v.modal === "vol") L = { out: [{ sx: 330, sy: 210, sw: 300, sh: 180, dx: 30, dy: 200, dw: 440, dh: 264 }], h: 700 };
+      else L = layout(v);
+      pieces = L.out;
+      const k = Math.min(w / 500, h / L.h); fit = { k, x: (w - 500 * k) / 2, y: (h - L.h * k) / 2 };
+      for (const p of pieces) cut(p, fit.x + p.dx * k, fit.y + p.dy * k, p.dw * k, p.dh * k);
+    }
+    if (v.drag && finger) { const s = fit.k * 1.1, iw = v.drag.lw * s, ih = v.drag.lh * s; ctx.globalAlpha = 0.92; ctx.drawImage(v.drag, finger.x - iw / 2, finger.y - ih / 2, iw, ih); ctx.globalAlpha = 1; }
+    // 닉네임 칸(게임이 원본 위치에 놓은 입력 칸)을 조각 위치로 옮김
+    const el = box.querySelector("input"), p = pieces.find((q) => 768 >= q.sx && 768 <= q.sx + q.sw && 442 >= q.sy && 442 <= q.sy + q.sh);
+    if (el && p) {
+      const r = view.getBoundingClientRect(), m = (p.dw / p.sw) * fit.k;
+      const css = { left: r.left + fit.x + p.dx * fit.k + (768 - p.sx) * m, top: r.top + fit.y + p.dy * fit.k + (442 - p.sy) * m, width: 164 * m, height: 28 * m, "font-size": 12.5 * m };
+      for (const q in css) el.style.setProperty(q, css[q].toFixed(1) + "px");
+    }
+  };
+  requestAnimationFrame(draw);
+}
+
 // 터치 → 마우스: 한 손가락 = 끌기, 끄는 중 둘째 손가락 톡 = 회전(오른쪽 단추)
 let main = null;
-const mouse = (type, t, button = 0) => (type === "mouseup" ? window : box.querySelector("canvas")).dispatchEvent(new MouseEvent(type, { clientX: t.clientX, clientY: t.clientY, button, bubbles: true, cancelable: true }));
+const mouse = (type, t, button = 0) => (type === "mouseup" ? window : box.querySelector("canvas:not(#view)")).dispatchEvent(new MouseEvent(type, { ...toGame(t), button, bubbles: true, cancelable: true }));
 box.addEventListener("touchstart", (e) => {
   if (e.target.tagName !== "CANVAS") return;
   e.preventDefault();
@@ -111,5 +218,6 @@ if (matchMedia("(pointer:coarse)").matches) box.addEventListener("focusin", (e) 
 </script>
 <script src="games/backpack.js"></script>
 <script>GameHub.open("backpack");</script>
+<script>startPortrait();</script>
 </body>
 </html>
