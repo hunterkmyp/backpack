@@ -4239,7 +4239,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 btn("green", bAuto.x, bAuto.y, bAuto.w, bAuto.h);
                 txt("✨ 자동배치(Q)", bAuto.x + 46, bAuto.y + 8, "#c8ffd8", 10.5, "center", true);
             } else {
-                fit(peeking() ? `🎒 [${battle.enemy.name}] 의 배낭` : "🎒 내 결투 배낭 (발동하면 반짝입니다)", GX, 58, peeking() ? "#ffb0a0" : "#cbc2e3", 13, "left", true, 256);
+                fit(peeking() ? `🎒 ${battle.enemy.name} 의 배낭` : "🎒 내 결투 배낭 (발동하면 반짝입니다)", GX, 58, peeking() ? "#ffb0a0" : "#cbc2e3", 13, "left", true, 256);
                 if (battle && (S.phase === "battle" || S.phase === "result")) { btn(peek ? "gold" : "blue", PEEK_BTN.x, PEEK_BTN.y, PEEK_BTN.w, PEEK_BTN.h); txt(peek ? "내 배낭 보기" : "상대 배낭 보기", PEEK_BTN.x + 57, PEEK_BTN.y + 7, peek ? "#1d1a26" : "#f4eefb", 11.5, "center", true); }
             }
 
@@ -5136,8 +5136,9 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             // 상단 알림 배너
             if (bannerTimer > 0 && bannerText) {
                 const bw = Math.min(620, bannerText.length * 14 + 40);
-                rrect((W - bw) / 2, 404, bw, 21, 5, "#f0dcaef5", "#8a5a20", 1.6);
-                fit(bannerText, W / 2, 407, "#2a1a10", 12, "center", true, bw - 16);
+                const by = S.phase === "relic" ? 500 : 404; // 유물 카드 설명을 가리지 않게
+                rrect((W - bw) / 2, by, bw, 21, 5, "#f0dcaef5", "#8a5a20", 1.6);
+                fit(bannerText, W / 2, by + 3, "#2a1a10", 12, "center", true, bw - 16);
             }
 
             drawVolumeModal();

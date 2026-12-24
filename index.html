@@ -101,7 +101,7 @@ const installed = matchMedia("(display-mode: fullscreen),(display-mode: standalo
 let tipTimer = 0;
 function tip() { $("tip").textContent = "전체 화면으로 하려면: 공유 단추 → [홈 화면에 추가] → 그 아이콘으로 열기"; $("tip").style.display = "block"; clearTimeout(tipTimer); tipTimer = setTimeout(() => ($("tip").style.display = "none"), 7000); }
 if (phone && !installed) {
-  if (fsReq) addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && !fsOn() && e.target.id !== "bFull") goFull(); }, true);
+  if (fsReq) addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && !fsOn() && e.target.id !== "bFull" && e.target.tagName !== "INPUT") goFull(); /* 입력 칸을 누를 때는 그대로 */ }, true);
   else tip();
 }
 $("bHelp").onclick = () => { $("helpText").textContent = def.help + "\n\n【폰 조작】 손가락으로 끌어서 놓습니다. 끄는 동안 다른 손가락으로 화면을 톡 누르면 회전합니다. 살짝 누르면 설명이 보입니다."; $("help").style.display = "flex"; };
@@ -155,6 +155,8 @@ function toGame(t) {
 }
 function startPortrait() {
   const view = document.createElement("canvas"); view.id = "view";
+  // 게임이 입력 칸 위치를 매 화면 다시 쓰므로, 옮길 위치는 우선순위가 높은 스타일 규칙으로 지정
+  const nickCss = document.head.appendChild(document.createElement("style"));
   const ctx = view.getContext("2d"), mq = matchMedia("(orientation:portrait) and (pointer:coarse)");
   const draw = () => {
     requestAnimationFrame(draw);
@@ -163,7 +165,7 @@ function startPortrait() {
       document.body.classList.toggle("portrait", on); GameHub.portrait = on;
       dispatchEvent(new Event("resize"));
     }
-    if (!on || !inst) return;
+    if (!on || !inst) { nickCss.textContent = ""; return; }
     if (view.parentElement !== box) box.append(view);
     const src = source(), v = inst.view(), d = Math.min(3, devicePixelRatio || 1), w = box.clientWidth, h = box.clientHeight;
     if (view.width !== Math.round(w * d) || view.height !== Math.round(h * d)) { view.width = Math.round(w * d); view.height = Math.round(h * d); }
@@ -189,7 +191,8 @@ function startPortrait() {
     if (el && p) {
       const r = view.getBoundingClientRect(), m = (p.dw / p.sw) * fit.k;
       const css = { left: r.left + fit.x + p.dx * fit.k + (768 - p.sx) * m, top: r.top + fit.y + p.dy * fit.k + (442 - p.sy) * m, width: 164 * m, height: 28 * m, "font-size": 12.5 * m };
-      for (const q in css) el.style.setProperty(q, css[q].toFixed(1) + "px");
+      const rule = "#game input{" + Object.entries(css).map(([q, n]) => `${q}:${n.toFixed(1)}px !important`).join(";") + "}";
+      if (nickCss.textContent !== rule) nickCss.textContent = rule;
     }
   };
   requestAnimationFrame(draw);
