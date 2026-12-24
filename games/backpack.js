@@ -800,7 +800,7 @@
                 comp.connect(master);
                 master.connect(ac.destination);
             }
-            if (ac.state === "suspended") ac.resume().catch(() => {});
+            if (ac.state !== "running" && ac.state !== "closed") ac.resume().catch(() => {}); // 아이폰의 interrupted 상태 포함
             master.gain.value = isMuted() ? 0 : 1;
             bgmGain.gain.value = opts.bgmVol;
             sfxGain.gain.value = opts.sfxVol;
@@ -5171,6 +5171,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 window.removeEventListener("mouseup", onMouseUp);
             },
             key: onKey,
+            unlock: () => BpAudio.sync(), // 폰: 손가락을 뗄 때 소리 켜기
             // 폰 세로 화면에서 화면 조각을 다시 배치할 때 쓰는 상태
             view: () => ({ phase: S.phase, duel: !!D, modal: showCodexModal ? "codex" : showVolModal ? "vol" : "", drag: drag ? getCachedIcon(drag.itemId, drag.rot) : null }),
             inDuel: () => !!D,

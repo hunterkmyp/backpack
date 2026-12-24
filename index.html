@@ -204,13 +204,23 @@ const mouse = (type, t, button = 0) => (type === "mouseup" ? window : box.queryS
 box.addEventListener("touchstart", (e) => {
   if (e.target.tagName !== "CANVAS") return;
   e.preventDefault();
+  if (main !== null && ![...e.touches].some((q) => q.identifier === main)) main = null; // 떼는 신호를 놓친 손가락은 잊음
   for (const t of e.changedTouches) {
     if (main === null) { main = t.identifier; mouse("mousemove", t); mouse("mousedown", t); }
     else { const m = [...e.touches].find((q) => q.identifier === main); if (m) mouse("mousedown", m, 2); }
   }
 }, { passive: false });
 box.addEventListener("touchmove", (e) => { if (e.target.tagName !== "CANVAS") return; e.preventDefault(); for (const t of e.changedTouches) if (t.identifier === main) mouse("mousemove", t); }, { passive: false });
-for (const ev of ["touchend", "touchcancel"]) box.addEventListener(ev, (e) => { for (const t of e.changedTouches) if (t.identifier === main) { main = null; mouse("mouseup", t); mouse("mousemove", t); } });
+box.addEventListener("touchend", (e) => { inst?.unlock?.(); for (const t of e.changedTouches) if (t.identifier === main) { main = null; mouse("mouseup", t); mouse("mousemove", t); } });
+// 터치가 취소되면(전화, 시스템 동작 등) 놓은 것으로 치지 않고, 끌던 물건을 제자리로
+box.addEventListener("touchcancel", (e) => {
+  for (const t of e.changedTouches) if (t.identifier === main) {
+    main = null;
+    const far = { clientX: -1e4, clientY: -1e4, button: 0, bubbles: true, cancelable: true };
+    box.querySelector("canvas:not(#view)").dispatchEvent(new MouseEvent("mousemove", far));
+    window.dispatchEvent(new MouseEvent("mouseup", far));
+  }
+});
 // 폰 가로 화면에서는 자판이 입력 칸을 가리므로 닉네임을 창으로 받음
 if (matchMedia("(pointer:coarse)").matches) box.addEventListener("focusin", (e) => {
   if (!e.target.matches("input")) return;
