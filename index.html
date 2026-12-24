@@ -187,11 +187,11 @@ function startPortrait() {
     }
     if (v.drag && finger) { const s = fit.k * 1.1, iw = v.drag.lw * s, ih = v.drag.lh * s; ctx.globalAlpha = 0.92; ctx.drawImage(v.drag, finger.x - iw / 2, finger.y - ih / 2, iw, ih); ctx.globalAlpha = 1; }
     // 닉네임 칸(게임이 원본 위치에 놓은 입력 칸)을 조각 위치로 옮김
-    const el = box.querySelector("input"), p = pieces.find((q) => 768 >= q.sx && 768 <= q.sx + q.sw && 442 >= q.sy && 442 <= q.sy + q.sh);
+    const el = box.querySelector(":scope > input"), p = pieces.find((q) => 768 >= q.sx && 768 <= q.sx + q.sw && 442 >= q.sy && 442 <= q.sy + q.sh);
     if (el && p) {
       const r = view.getBoundingClientRect(), m = (p.dw / p.sw) * fit.k;
       const css = { left: r.left + fit.x + p.dx * fit.k + (768 - p.sx) * m, top: r.top + fit.y + p.dy * fit.k + (442 - p.sy) * m, width: 164 * m, height: 28 * m, "font-size": 12.5 * m };
-      const rule = "#game input{" + Object.entries(css).map(([q, n]) => `${q}:${n.toFixed(1)}px !important`).join(";") + "}";
+      const rule = "#game > input{" + Object.entries(css).map(([q, n]) => `${q}:${n.toFixed(1)}px !important`).join(";") + "}";
       if (nickCss.textContent !== rule) nickCss.textContent = rule;
     }
   };
@@ -226,7 +226,7 @@ if (matchMedia("(pointer:coarse)").matches) box.addEventListener("focusin", (e) 
   if (!e.target.matches("input")) return;
   const el = e.target; el.blur();
   const v = prompt(el.placeholder || "입력", el.value);
-  if (v !== null) el.value = v.trim().slice(0, el.maxLength > 0 ? el.maxLength : 12);
+  if (v !== null) el.value = (el.inputMode === "numeric" ? v.replace(/\D/g, "") : v.trim()).slice(0, el.maxLength > 0 ? el.maxLength : 12);
 });
 </script>
 <script src="games/backpack.js"></script>
