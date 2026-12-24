@@ -144,7 +144,7 @@
         wooden_sword: {
             id: "wooden_sword", name: "참나무 검", tags: ["weapon"], rarity: "common", cost: 3,
             cells: [[0,0],[0,1]], stars: [[1,0],[1,1]], starTag: "weapon",
-            cd: 1.7, stam: 1.0, dmg: [4, 6], acc: 90,
+            cd: 1.7, stam: 1.0, dmg: [5, 7], acc: 90,
             synergyDesc: "★ 인접 무기마다 피해 +1",
             desc: "가볍고 다루기 쉬운 기본 검입니다. 숫돌과 합쳐 강철검으로 단련할 수 있습니다.",
         },
@@ -158,7 +158,7 @@
         shortbow: {
             id: "shortbow", name: "사냥용 단궁", tags: ["weapon", "nature"], rarity: "uncommon", cost: 6,
             cells: [[0,0],[0,1],[1,1]], stars: [[1,0],[2,1]], starTag: "nature",
-            cd: 2.0, stam: 1.2, dmg: [6, 9], acc: 88, crit: 15,
+            cd: 1.75, stam: 1.0, dmg: [8, 11], acc: 88, crit: 15,
             onHit: { luckChance: 35, luck: 1 },
             synergyDesc: "★ 자연 아이템당 치명타율 +10%",
             desc: "L자 형태의 활. 적중 시 35% 확률로 행운 +1을 얻습니다.",
@@ -166,7 +166,7 @@
         battle_axe: {
             id: "battle_axe", name: "양날 도끼", tags: ["weapon"], rarity: "rare", cost: 7,
             cells: [[0,0],[1,0],[0,1]], stars: [[1,1],[-1,0]], starTag: "armor",
-            cd: 2.4, stam: 1.7, dmg: [10, 14], acc: 85, scaleEmpower: 2,
+            cd: 2.4, stam: 1.4, dmg: [13, 18], acc: 85, scaleEmpower: 2,
             synergyDesc: "★ 방어 아이템당 기본 피해 +2",
             desc: "힘(💢) 효과를 2배로 받는 묵직한 도끼입니다.",
         },
@@ -220,7 +220,7 @@
         chainmail: {
             id: "chainmail", name: "사슬 갑옷", tags: ["armor"], rarity: "rare", cost: 7,
             cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]], stars: [[-1,1],[2,1]], starTag: "armor",
-            cd: 2.8, block: 11, startBlock: 18,
+            cd: 2.8, block: 15, startBlock: 26,
             synergyDesc: "★ 양옆 방어구마다 매 발동 방어도 +4 및 가시 +1",
             desc: "든든한 6칸 중갑옷. 초반 폭딜을 안정적으로 버텨 줍니다.",
         },
@@ -310,7 +310,7 @@
         coal: {
             id: "coal", name: "타오르는 석탄", tags: ["fire"], rarity: "common", cost: 2,
             cells: [[0,0]], stars: [[-1,0],[1,0],[0,-1],[0,1]], starTag: "any",
-            startHeat: 2, cd: 3.5, heatGain: 1, block: 2,
+            startHeat: 1, cd: 3.5, heatGain: 1, block: 2,
             synergyDesc: "★ 인접 무기면 피해 +1, 방어구면 시작 방어 +4",
             desc: "작지만 강력한 열기 공급원. 강철 장검이나 떡갈나무 방패와 조합해 화염 장비를 만듭니다!",
         },
@@ -331,7 +331,7 @@
         phoenix_feather: {
             id: "phoenix_feather", name: "불사조 깃털", tags: ["fire", "magic"], rarity: "epic", cost: 9,
             cells: [[0,0],[0,1]], stars: [[-1,0],[1,0],[-1,1],[1,1]], starTag: "fire",
-            startHeat: 3, revivePct: 32, cd: 3.0, heal: 4, heatGain: 1,
+            startHeat: 1, revivePct: 32, cd: 3.0, heal: 4, heatGain: 1,
             synergyDesc: "★ 전투 중 체력이 0이 될 때 1회 체력 32%로 부활하고 열기 +5 폭발!",
             desc: "패배 직전 전세를 뒤집는 전설적인 불사조의 깃털입니다.",
         },
@@ -340,7 +340,7 @@
         hero_sword: {
             id: "hero_sword", name: "강철 영웅검", tags: ["weapon"], rarity: "uncommon", cost: 7, shopHidden: true, crafted: true,
             cells: [[0,0],[0,1],[0,2]], stars: [[-1,0],[1,0],[-1,1],[1,1]], starTag: "weapon",
-            cd: 1.35, stam: 0.9, dmg: [12, 16], acc: 96, crit: 18, buffAdjWeaponDmg: 2,
+            cd: 1.35, stam: 0.9, dmg: [9, 13], acc: 96, crit: 18, buffAdjWeaponDmg: 2,
             synergyDesc: "★ 인접 무기마다 피해 +2 부여 및 본인 피해 +1",
             desc: "[조합: 참나무 검 + 장인의 숫돌] 예리하게 벼려낸 장검. 석탄이나 마나구슬로 한 번 더 진화합니다!",
         },
@@ -369,9 +369,9 @@
         inferno_blade: {
             id: "inferno_blade", name: "염화의 마검", tags: ["weapon", "fire"], rarity: "legendary", cost: 13, shopHidden: true, crafted: true,
             cells: [[0,0],[0,1],[0,2]], stars: [[-1,0],[1,0],[-1,1],[1,1]], starTag: "fire",
-            cd: 1.45, stam: 1.1, dmg: [12, 16], acc: 96, crit: 18,
-            onHit: { heat: 2, scaleHeat: 1.2 },
-            synergyDesc: "★ 공격마다 열기 +2 · 내 열기 1당 추가 피해 +1.2!",
+            cd: 1.45, stam: 1.1, dmg: [11, 15], acc: 96, crit: 18,
+            onHit: { heat: 2, scaleHeat: 0.6 },
+            synergyDesc: "★ 공격마다 열기 +2 · 내 열기 1당 추가 피해 +0.6!",
             desc: "[조합: 강철 영웅검 + 타오르는 석탄] 타오르는 열기만큼 검격이 거세지는 전설의 화염 마검.",
         },
         mana_blade: {
@@ -403,7 +403,7 @@
         warhammer: {
             id: "warhammer", name: "강철 전투망치", tags: ["weapon"], rarity: "common", cost: 4,
             cells: [[0,0],[1,0],[0,1]], stars: [[1,1],[0,2]], starTag: "armor",
-            cd: 2.1, stam: 1.35, dmg: [6, 10], acc: 89, stripBlock: 4,
+            cd: 2.1, stam: 1.15, dmg: [8, 12], acc: 89, stripBlock: 4,
             onHit: { empowerChance: 35 },
             synergyDesc: "★ 방어 아이템당 피해 +2 · 적중 시 적 방어도 4 분쇄 및 35% 힘 +1",
             desc: "강철전사의 주력 둔기. 숫돌과 합쳐 분쇄의 거대망치로 진화합니다!",
@@ -425,7 +425,7 @@
         horn_of_fury: {
             id: "horn_of_fury", name: "투사의 뿔피리", tags: ["armor", "nature"], rarity: "rare", cost: 6,
             cells: [[0,0],[1,0]], stars: [[0,-1],[1,-1],[0,1],[1,1]], starTag: "weapon",
-            cd: 3.1, block: 5, stamGain: 0.7, empowerGain: 1,
+            cd: 3.1, block: 8, stamGain: 0.7, empowerGain: 1,
             synergyDesc: "★ 인접 무기마다 시작 방어도 +3 · 매 발동 힘 +1 & 스태미나 +0.7",
             desc: "전투가 길어질수록 모든 무기의 공격력을 끌어올리는 전쟁 뿔피리입니다.",
         },
@@ -448,16 +448,16 @@
         glacier_armor: {
             id: "glacier_armor", name: "빙하의 성갑", tags: ["armor", "magic"], rarity: "legendary", cost: 13, shopHidden: true, crafted: true,
             cells: [[0,0],[1,0],[0,1],[1,1],[0,2],[1,2]], stars: [[-1,1],[2,1],[-1,0],[2,0]], starTag: "armor",
-            cd: 2.5, block: 15, startBlock: 26, inflictChill: 2,
-            synergyDesc: "★ 시작 방어 +26 · 발동마다 방어도 +15 및 적에게 냉기(감속) +2!",
+            cd: 2.5, block: 19, startBlock: 32, inflictChill: 2,
+            synergyDesc: "★ 시작 방어 +32 · 발동마다 방어도 +19 및 적에게 냉기(감속) +2!",
             desc: "[조합: 사슬 갑옷 + 만년설 수정] 적의 공격 속도를 얼어붙게 만드는 난공불락의 성갑.",
         },
         frostfire_blade: {
             id: "frostfire_blade", name: "극광의 빙염검", tags: ["weapon", "fire", "magic"], rarity: "legendary", cost: 14, shopHidden: true, crafted: true,
             cells: [[0,0],[0,1],[0,2]], stars: [[-1,0],[1,0],[-1,1],[1,1]], starTag: "any",
-            cd: 1.4, stam: 0.95, dmg: [12, 16], acc: 97, crit: 20,
-            onHit: { heat: 1, chillEnemy: 1, scaleDualTemp: 1.1 },
-            synergyDesc: "★ 적중 시 내 열기 +1 & 적 냉기 +1 · (내 열기 + 적 냉기)×1.1 추가 피해!",
+            cd: 1.4, stam: 0.95, dmg: [11, 15], acc: 97, crit: 20,
+            onHit: { heat: 1, chillEnemy: 1, scaleDualTemp: 0.65 },
+            synergyDesc: "★ 적중 시 내 열기 +1 & 적 냉기 +1 · (내 열기 + 적 냉기)×0.65 추가 피해!",
             desc: "[조합: 강철 영웅검 + 만년설 수정] 냉기와 열기의 온도 차로 폭발적인 참격을 날립니다.",
         },
 
@@ -557,7 +557,7 @@
             id: "iron_boots", name: "무쇠 장화", tags: ["armor"], rarity: "uncommon", cost: 4,
             cells: [[0,0],[1,0]], stars: [[0,-1],[1,-1]], starTag: "weapon",
             startBlock: 6, cd: 2.9, block: 5, stamGain: 0.6,
-            synergyDesc: "★ 위쪽 무기마다 속도/스태미나 지원 · 질풍 물약과 조합해 질풍 장화 제작!",
+            synergyDesc: "★ 위쪽 무기마다 속도 +10% · 스태미나 +0.2 · 질풍 물약과 조합해 질풍 장화 제작!",
             desc: "무게 중심을 잡아 방어도와 스태미나를 보충합니다.",
         },
         crystal_vial: {
@@ -571,7 +571,7 @@
             id: "oak_staff", name: "참나무 지팡이", tags: ["weapon", "nature", "magic"], rarity: "common", cost: 4,
             cells: [[0,0],[0,1]], stars: [[-1,0],[1,0]], starTag: "nature",
             cd: 2.0, stam: 0.7, dmg: [4, 7], acc: 92, onHit: { manaGain: 1 },
-            synergyDesc: "★ 자연 아이템당 마나/회복 보조 · 푸른 약초단과 조합해 드루이드 지팡이 제작!",
+            synergyDesc: "★ 자연 아이템당 발동마다 회복 +1 · 푸른 약초단과 조합해 드루이드 지팡이 제작!",
             desc: "자연의 기운을 머금은 지팡이. 적중 시 마나 +1.",
         },
         silver_ring: {
@@ -1587,7 +1587,7 @@
     // 5. 실시간 전투 엔진 (스태미나 · 쿨타임 · 열기/독/행운/가시/재생/마나/힘 · 피로도 · 기여도 미터기)
     // ----------------------------------------------------------------
     function createFighter(name, classId, round, bags, items, isEnemy) {
-        const maxHp = 48 + round * 14;
+        const maxHp = 56 + round * 16;
         let maxStam = 5.0;
         const bagMap = buildBagMap(bags);
         const placed = items.filter((it) => it.inGrid);
@@ -1702,6 +1702,7 @@
             if (it.itemId === "battle_axe" || it.itemId === "warhammer" || it.itemId === "titan_maul") flatBonusDmg += stars.count * 2;
             if (it.itemId === "fire_wand") flatBonusDmg += stars.count * 2;
             if (it.itemId === "flame_tome") flatBonusDmg += stars.count * 3;
+            if (it.itemId === "pepper_bomb") flatBonusDmg += stars.count;
             if (it.itemId === "shortbow") bonusCrit += stars.count * 10;
 
             let baseHaste = 1.0;
@@ -1710,6 +1711,7 @@
             if (def.tags.includes("alchemy") && adjItems.some((nb) => nb.itemId === "relic_plague")) baseHaste += 0.15;
             if (it.itemId === "dagger") baseHaste += stars.count * 0.08;
             if (it.itemId === "banana") baseHaste += stars.count * 0.10;
+            if (it.itemId === "iron_boots") baseHaste += stars.count * 0.10;
             if (it.itemId === "cauldron") baseHaste += stars.count * 0.12;
 
             f.stats[it.uid] = { uid: it.uid, itemId: it.itemId, name: def.name, dmg: 0, block: def.startBlock || 0, heal: 0, triggers: 0 };
@@ -1727,6 +1729,23 @@
             });
         }
         return f;
+    }
+
+    function tryRevive(dst, events) {
+        // 불사조 깃털 부활 체크
+        if (dst.hp <= 0 && !dst.revived) {
+            const pf = dst.items.find((u) => u.itemId === "phoenix_feather");
+            if (pf) {
+                dst.revived = true;
+                const healAmt = Math.round(dst.maxHp * 0.32);
+                dst.hp = healAmt;
+                dst.buffs.heat += 5;
+                dst.stats[pf.uid].heal += healAmt;
+                dst.stats[pf.uid].triggers++;
+                pf.flash = 0.6;
+                if (events) events.push({ kind: "revive", toEnemy: dst.isEnemy, text: "불사조 부활!" });
+            }
+        }
     }
 
     function dealDamage(src, dst, amount, statObj, isDirectWeapon, events) {
@@ -1758,7 +1777,7 @@
                 src.hp = Math.max(0, src.hp - (td - shAbs));
             }
             for (const u of dst.items) {
-                if (u.itemId === "sun_shield" && u.def.reflectFire) {
+                if (u.def.reflectFire) {
                     const rf = u.def.reflectFire;
                     const sa = Math.min(src.block, rf);
                     src.block -= sa;
@@ -1768,20 +1787,8 @@
             }
         }
 
-        // 불사조 깃털 부활 체크
-        if (dst.hp <= 0 && !dst.revived) {
-            const pf = dst.items.find((u) => u.itemId === "phoenix_feather");
-            if (pf) {
-                dst.revived = true;
-                const healAmt = Math.round(dst.maxHp * 0.32);
-                dst.hp = healAmt;
-                dst.buffs.heat += 5;
-                dst.stats[pf.uid].heal += healAmt;
-                dst.stats[pf.uid].triggers++;
-                pf.flash = 0.6;
-                if (events) events.push({ kind: "revive", toEnemy: dst.isEnemy, text: "불사조 부활!" });
-            }
-        }
+        tryRevive(dst, events);
+        tryRevive(src, events);
         return total;
     }
 
@@ -1870,6 +1877,7 @@
                     }
                     f.hp = Math.max(0, f.hp - pd);
                     ev.push({ kind: "poison", toEnemy: f.isEnemy, dmg: pd });
+                    tryRevive(f, ev);
                     // 독 피해 기여도는 적의 독 아이템에 분배
                     const pSrcs = foe.items.filter((u) => u.def.inflictPoison || (u.def.onHit && u.def.onHit.poison));
                     if (pSrcs.length) {
@@ -1985,17 +1993,18 @@
                     if (u.itemId === "buckler") bAmt += u.stars * 4;
                     if (u.itemId === "chainmail") { bAmt += u.stars * 5; f.buffs.thorns += u.stars; }
                     if (u.itemId === "garlic") bAmt += u.stars;
+                    if (u.itemId === "rusty_shield" || u.itemId === "amber_gem") bAmt += u.stars * 2;
                     applyBlock(f, bAmt, st);
                     ev.push({ kind: "block", toEnemy: f.isEnemy });
                 }
                 if (def.stamDrainEnemy) foe.stam = Math.max(0, foe.stam - def.stamDrainEnemy);
                 if (def.heal) {
                     let hAmt = def.heal + (u.inPotionBelt && def.tags.includes("alchemy") ? 4 : 0);
-                    if (u.itemId === "cauldron") hAmt += u.stars;
+                    if (u.itemId === "cauldron" || u.itemId === "honey_jar" || u.itemId === "crystal_vial") hAmt += u.stars;
                     applyHeal(f, hAmt, st, ev);
                 }
-                if (u.itemId === "garlic" && u.stars > 0) applyHeal(f, u.stars, st, ev);
-                if (def.stamGain) f.stam = Math.min(f.maxStam, f.stam + def.stamGain);
+                if ((u.itemId === "garlic" || u.itemId === "oak_staff") && u.stars > 0) applyHeal(f, u.stars, st, ev);
+                if (def.stamGain) f.stam = Math.min(f.maxStam, f.stam + def.stamGain + (u.itemId === "iron_boots" ? u.stars * 0.2 : 0));
                 if (def.inflictPoison) {
                     foe.debuffs.poison += def.inflictPoison + (u.itemId === "cauldron" ? u.stars : 0);
                     ev.push({ kind: "poison_cast", toEnemy: foe.isEnemy });
@@ -2046,6 +2055,8 @@
                 E.hp = Math.max(0, E.hp - fd);
                 battle.fatigueTieLead = prevP !== prevE ? prevP > prevE : P.block >= E.block;
                 ev.push({ kind: "fatigue", dmg: fd });
+                tryRevive(P, ev);
+                tryRevive(E, ev);
             }
         }
 
@@ -2252,7 +2263,7 @@
     };
 
     // ---------------- 사람과 겨루기: 배낭 글자화 · 검사 · 온라인 결투(다른 사람의 배낭) ----------------
-    const DUEL_VER = 1; // 아이템 수치나 전투 계산을 바꾸면 1 올릴 것 (버전이 다르면 친구 대전 불가)
+    const DUEL_VER = 2; // 아이템 수치나 전투 계산을 바꾸면 1 올릴 것 (버전이 다르면 친구 대전 불가)
     const DUEL_WINS = 5;
     const cleanNick = (v) => String(v || "").replace(/[\u0000-\u001f<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 12);
     const showNick = (v) => { const n = cleanNick(v); return n && !BAD_NICK.test(n) ? n : "이름 없는 모험가"; };
@@ -2398,7 +2409,8 @@
         const cands = arch.pool.slice(0, maxTierIdx);
 
         for (let tries = 0; tries < 75 && spent < budget; tries++) {
-            const id = cands[Math.floor(rng() * cands.length)];
+            const arms = items.length ? cands : cands.filter((k) => ITEMS[k].dmg); // 첫 장비는 무기
+            const id = arms[Math.floor(rng() * arms.length)];
             const def = ITEMS[id];
             if (!def || spent + def.cost > budget + 2) continue;
             const rot = Math.floor(rng() * 4);
@@ -2639,7 +2651,7 @@
                     rerollsThisRound: S.rerollsThisRound, pityCounter: S.pityCounter,
                     anvilUsed: S.anvilUsed, relicChosen: S.relicChosen,
                     dailySeed: S.dailySeed, dailyLabel: S.dailyLabel, online: !!S.online,
-                    nextUid: S.nextUid,
+                    nextUid: S.nextUid, pending: S.pending || null,
                     bags: S.bags, items: S.items, shop: S.shop, speedIdx: S.speedIdx,
                 }));
             } catch { /* 무시 */ }
@@ -2679,7 +2691,9 @@
                 S.items = validItems;
                 S.shop = validShop;
                 S.speedIdx = Math.max(0, Math.min(2, Number(d.speedIdx) || 0));
-                S.phase = "shop";
+                S.phase = S.round >= 5 && !S.relicChosen ? "relic" : "shop";
+                S.pending = d.pending && d.pending.foe && Array.isArray(d.pending.foe.bags) && Array.isArray(d.pending.foe.items) ? d.pending : null;
+                S.duelSeed = 0; S.hofRecorded = false;
                 undoStack = [];
                 return true;
             } catch { /* 무시 */ }
@@ -2702,9 +2716,9 @@
                 phase: "shop", classId: cls.id, round: 1, wins: 0, lives: 5, targetWins: 10,
                 gold: 11, focusTag: null, rerollsThisRound: 0, pityCounter: 0, anvilUsed: false,
                 relicChosen: false,
-                dailySeed: mode === "daily" ? td.seed : 0,
-                dailyLabel: mode === "daily" ? td.label : "",
-                online: mode === "online", duelSeed: D ? D.seed + D.g * 104729 : 0,
+                dailySeed: !D && mode === "daily" ? td.seed : 0,
+                dailyLabel: !D && mode === "daily" ? td.label : "",
+                online: !D && mode === "online", duelSeed: D ? D.seed + D.g * 104729 : 0,
                 hofRecorded: false,
                 nextUid: 1, bags: [], items: [], shop: [null, null, null, null, null], speedIdx: S.speedIdx || 0,
             };
@@ -2757,7 +2771,9 @@
             }
             if (!foeData) foeData = generateEnemyBuild(S.round, rng, !!S.dailySeed || S.online);
             recordGhost(S.round, S.classId, S.bags, S.items);
+            S.pending = { foe: foeData, seed: S.dailySeed ? S.dailySeed + S.round * 7907 : 1 + Math.floor(Math.random() * 1e9) };
             launchBattle(foeData);
+            saveRun();
             if (S.online) flashBanner(foeData.human ? `다른 모험가 [${foeData.name}] 님의 배낭과 겨룹니다!` : "이번 라운드에는 다른 사람의 배낭이 없어 컴퓨터와 겨룹니다.", 2.6);
         }
 
@@ -2784,8 +2800,10 @@
                 pShake: 0, eShake: 0, pLunge: 0, eLunge: 0,
                 pSpeech: null, eSpeech: null, eLowSpoken: false, pLowSpoken: false,
             };
+            battle.acc = 0; peek = false;
+            battle.rng = makeSeededRng(D ? 1 : S.pending ? S.pending.seed : 1);
             if (D) { // 두 화면이 같은 난수 · 같은 순서로 계산 (먼저 움직이는 사람은 라운드마다 바뀜)
-                battle.duel = true; battle.acc = 0;
+                battle.duel = true;
                 battle.rng = makeSeededRng(S.duelSeed + S.round * 7919);
                 battle.flip = (D.slot + S.round) % 2 === 0;
             }
@@ -2803,6 +2821,8 @@
             if (!battle) return;
             if (battle.win) { S.wins++; S.streak = (S.streak || 0) + 1; }
             else { S.lives--; S.streak = 0; }
+            if (battle.foeData.human && !D) addRecord(battle.win ? "gw" : "gl");
+            S.pending = null;
             updateScoreUI();
 
             if (D && (S.lives <= 0 || S.wins >= S.targetWins)) { endDuel(S.wins >= S.targetWins ? "win" : "lose"); return; }
@@ -2881,6 +2901,7 @@
                 S.phase = "relic";
                 BpAudio.sfx("relic");
                 flashBanner("👑 5라운드 달성! 전직 유물 2종 중 하나를 무료로 선택하세요!", 3.5);
+                saveRun();
                 return;
             }
             S.phase = "shop";
@@ -2896,7 +2917,46 @@
             saveRun();
         }
 
+        function resumeSolo() {
+            if (!loadRun()) return false;
+            updateScoreUI();
+            BpAudio.playBgm("shop_bgm");
+            if (S.pending) { try { launchBattle(S.pending.foe); } catch { S.pending = null; S.phase = "shop"; battle = null; } }
+            return true;
+        }
+        // 사람과 겨룬 전적 (이 기기에만 저장): gw·gl 온라인 결투, dw·dl 친구 대전
+        const REC_KEY = "game.backpack.pvp";
+        const getRecord = () => { try { return { gw: 0, gl: 0, dw: 0, dl: 0, ...JSON.parse(localStorage.getItem(REC_KEY) || "{}") }; } catch { return { gw: 0, gl: 0, dw: 0, dl: 0 }; } };
+        function addRecord(k) { const r = getRecord(); r[k]++; try { localStorage.setItem(REC_KEY, JSON.stringify(r)); } catch { /* 무시 */ } }
+
         // ================= 친구 대전 =================
+        // 다른 창(메신저 등)을 보고 있을 때 웹판 탭 제목으로 알림
+        let oldTitle = "";
+        const showTitle = () => { if (!document.hidden && oldTitle) { document.title = oldTitle; oldTitle = ""; } };
+        function notify(msg) { if (!document.hidden || typeof GameHub === "undefined" || !GameHub.web) return; oldTitle = oldTitle || document.title; document.title = "🔔 " + msg; }
+        // 새로 고침하거나 폰이 탭을 닫았다 열어도 대전으로 돌아오게 이 탭에만 기억
+        const KEEP_KEY = "game.backpack.duel";
+        function keepDuel() {
+            if (!D || drag) return;
+            try { if (D.st === "over") sessionStorage.removeItem(KEEP_KEY); else sessionStorage.setItem(KEEP_KEY, JSON.stringify({ at: Date.now(), D, S })); } catch { /* 무시 */ }
+        }
+        function restoreDuel() {
+            let k = null;
+            try { k = JSON.parse(sessionStorage.getItem(KEEP_KEY) || "null"); sessionStorage.removeItem(KEEP_KEY); } catch { /* 무시 */ }
+            if (!k || !k.D || !k.S || k.D.ver !== DUEL_VER || Date.now() - k.at > 240000) return false;
+            D = k.D; S = k.S; undoStack = [];
+            clearInterval(duelTimer); duelTimer = setInterval(duelTick, 500);
+            if (D.st === "host") { openLobby("duel"); showRoom(D.code); return true; }
+            if (D.st === "pickwait") sendDuel(0, D.cls, "[]", "[]");
+            if (D.st === "play") {
+                updateScoreUI();
+                BpAudio.playBgm("shop_bgm");
+                if (S.phase === "duelwait") sendDuel(S.round, S.classId, packList(S.bags), packList(S.items.filter((x) => x.inGrid)));
+                if (S.phase === "battle" || S.phase === "result") launchBattle(D.foeBuild);
+            }
+            flashBanner(`[${D.foe}] 님과의 대전으로 돌아왔습니다!`, 2.6);
+            return true;
+        }
         // 상태 D.st: host(친구 기다림) → pick(직업 고르기) → pickwait → play → over
         const DUEL_LINK = "https://hunterkmyp.github.io/backpack/?room=";
         let duelTimer = 0, polling = false, lastPoll = 0, lastLeaveCheck = 0, leaveArm = 0;
@@ -2923,7 +2983,7 @@
             return { code, seed: fsGet(r, "s"), slot: 1, foe: showNick(fsGet(h, "n")) };
         }
         function openDuel(r) {
-            D = { ...r, foe: r.foe || "", g: 1, st: r.slot ? "pick" : "host", deadline: 0, waitFrom: Date.now(), netBad: false };
+            D = { ...r, ver: DUEL_VER, foe: r.foe || "", g: 1, st: r.slot ? "pick" : "host", deadline: 0, waitFrom: Date.now(), netBad: false };
             S.phase = "select"; battle = null; drag = null; undoStack = [];
             clearInterval(duelTimer);
             duelTimer = setInterval(duelTick, 500);
@@ -2935,6 +2995,7 @@
             closeLobby();
             BpAudio.playBgm("title_bgm"); BpAudio.sfx("tactic");
             flashBanner(`[${D.foe}] 님과 친구 대전! 직업을 고르세요.`, 3);
+            notify("친구가 들어왔어요!");
         }
         function pickDuelClass(id) {
             if (!D || D.st !== "pick") return;
@@ -2967,20 +3028,21 @@
         }
         function endDuel(res) {
             D.st = "over"; D.res = res; S.phase = "gameover";
+            addRecord(res === "lose" ? "dl" : "dw");
+            keepDuel();
             BpAudio.stopBgm();
             BpAudio.sfx(res === "lose" ? "round_lose" : "run_victory");
         }
-        function leaveDuel(closing) {
+        function leaveDuel() {
             if (!D) return;
             const d = D;
             D = null;
             clearInterval(duelTimer);
             closeLobby();
-            if (!closing) { Room.put(`room/${d.code}/p`, "x" + d.slot, { n: fsStr("-"), v: fsInt(DUEL_VER), k: fsStr("leave") }).catch(() => {}); return; }
-            // 창을 닫는 중에는 keepalive 로 보내야 끝까지 전달됨
-            try { fetch(`${RANK_URL}/room/${d.code}/p?documentId=x${d.slot}`, { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ fields: { n: fsStr("-"), v: fsInt(DUEL_VER), k: fsStr("leave") } }) }).catch(() => {}); } catch { /* 무시 */ }
+            try { sessionStorage.removeItem(KEEP_KEY); } catch { /* 무시 */ }
+            Room.put(`room/${d.code}/p`, "x" + d.slot, { n: fsStr("-"), v: fsInt(DUEL_VER), k: fsStr("leave") }).catch(() => {});
         }
-        function quitDuel() { leaveDuel(); battle = null; drag = null; mode = "solo"; if (loadRun()) { BpAudio.playBgm("shop_bgm"); updateScoreUI(); flashBanner("혼자 하던 모험으로 돌아왔습니다.", 2.4); } else { S.phase = "select"; S.targetWins = 10; BpAudio.playBgm("title_bgm"); } }
+        function quitDuel() { leaveDuel(); battle = null; drag = null; mode = "solo"; if (resumeSolo()) flashBanner("혼자 하던 모험으로 돌아왔습니다.", 2.4); else { S.phase = "select"; S.targetWins = 10; BpAudio.playBgm("title_bgm"); } }
         function duelRematch() {
             if (!D || D.res === "left") return;
             D.g++;
@@ -2994,6 +3056,7 @@
         }
         function duelTick() {
             if (!D) return;
+            keepDuel();
             const now = Date.now(), d = D;
             if (d.st === "pick" && now > d.deadline && d.g === 1) pickDuelClass(CLASSES[Math.floor(Math.random() * CLASSES.length)].id);
             if (d.st === "play") {
@@ -3019,10 +3082,13 @@
                         else if (pick && d.st === "pickwait") {
                             d.foeClass = fsGet(f, "c"); d.st = "play"; d.deadline = Date.now() + 90000;
                             initNewRun(d.cls);
+                            notify("대전 시작!");
                         } else if (!pick && S.phase === "duelwait" && S.round === round) {
                             const b = unpackBuild(fsGet(f, "c"), fsGet(f, "b"), fsGet(f, "i"), 0);
                             if (!b) { d.badFoe = true; endDuel("left"); return; }
-                            launchBattle({ name: d.foe, artKey: "hero_" + b.classId, classId: b.classId, npcLines: PVP_LINES, bags: b.bags, items: b.items, human: true });
+                            d.foeBuild = { name: d.foe, artKey: "hero_" + b.classId, classId: b.classId, npcLines: PVP_LINES, bags: b.bags, items: b.items, human: true };
+                            launchBattle(d.foeBuild);
+                            notify("결투 시작!");
                         }
                     }
                 }
@@ -3041,6 +3107,10 @@
         // ---------- 닉네임 · 방 창 (글자 입력이 있어 HTML 로) ----------
         let lobbyEl = null;
         function closeLobby() { if (lobbyEl) { lobbyEl.remove(); lobbyEl = null; } }
+        function showRoom(code) {
+            const q = (k) => lobbyEl.querySelector(`[data-${k}]`);
+            q("form").style.display = "none"; q("room").style.display = ""; q("num").textContent = code; q("close").textContent = "방 닫기";
+        }
         function openLobby(kind, code = "") {
             closeLobby();
             const el = (lobbyEl = document.createElement("div"));
@@ -3076,7 +3146,7 @@
                 $("host").onclick = () => run(async (n) => {
                     const r = await hostRoom(n);
                     if (lobbyEl !== el) return;
-                    openDuel(r); msg(""); $("form").style.display = "none"; $("room").style.display = ""; $("num").textContent = r.code; $("close").textContent = "방 닫기";
+                    openDuel(r); msg(""); showRoom(r.code);
                 });
                 $("join").onclick = () => run(async (n) => {
                     const c = $("code").value.replace(/\D/g, "");
@@ -3096,7 +3166,7 @@
         const QUIT_BTN = { x: 700, y: 12, w: 80, h: 27 };
         const FORFEIT_BTN = { x: 585, y: 332, w: 200, h: 42 };
         const DUEL_AGAIN = { x: W / 2 - 210, y: 454, w: 196, h: 44 }, DUEL_HOME = { x: W / 2 + 14, y: 454, w: 196, h: 44 };
-        const foeSlow = () => D && (S.phase === "duelwait" || D.st === "pickwait") && Date.now() - D.waitFrom > 150000;
+const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.deadline, D.waitFrom) + 45000 : D.st === "pickwait" && Date.now() - D.waitFrom > (D.g > 1 ? 120000 : 75000));
         // 친구 대전 중에만 쓰는 단추. 처리했으면 true
         function duelClick(p) {
             if (!D) return false;
@@ -3139,6 +3209,7 @@
             txt("VS", cx, SHOP_Y + 122, "#ffd66b", 22, "center", true);
             fit(`[${D.foe}] 님이 배낭을 꾸미는 중${".".repeat(1 + Math.floor(uiT * 2) % 3)}`, cx, SHOP_Y + 210, "#f4eefb", 14, "center", true, SHOP_W - 50);
             if (foeSlow()) {
+                txt("상대가 응답하지 않습니다", cx, SHOP_Y + 6, "#ffb0a0", 12, "center", true);
                 btn("gold", FORFEIT_BTN.x, FORFEIT_BTN.y, FORFEIT_BTN.w, FORFEIT_BTN.h);
                 txt("기다리지 않고 끝내기", cx, FORFEIT_BTN.y + 13, "#1d1a26", 13, "center", true);
             }
@@ -3153,6 +3224,7 @@
             person("hero_" + S.classId, W / 2 - 130, 400, 190, false, { t: uiT, rot: won ? 0 : -0.12 });
             person("hero_" + (D.foeClass || "ranger"), W / 2 + 130, 400, 190, true, { t: uiT + 1, rot: won ? -0.12 : 0 });
             txt(`${S.wins} : ${5 - S.lives}`, W / 2, 280, "#ffd66b", 34, "center", true);
+            txt(`친구 대전 전적 ${getRecord().dw}승 ${getRecord().dl}패`, W / 2, 434, "#d8c8a8", 11.5, "center", true);
             fit(myNick(), W / 2 - 130, 412, "#b8f0b8", 14, "center", true, 200); fit(D.foe, W / 2 + 130, 412, "#ffb0a0", 14, "center", true, 200);
             const again = D.res !== "left" && !D.foeGone;
             btn(again ? "red" : "off", DUEL_AGAIN.x, DUEL_AGAIN.y, DUEL_AGAIN.w, DUEL_AGAIN.h);
@@ -3259,6 +3331,16 @@
             };
         }
 
+        // 상대 배낭 보기를 켠 동안에는 왼쪽 큰 격자가 상대 것으로 바뀜
+        let peek = false;
+        const PEEK_BTN = { x: 296, y: 51, w: 114, h: 28 };
+        const peeking = () => peek && battle && (S.phase === "battle" || S.phase === "result");
+        function withPeek(fn) {
+            if (!peeking()) return fn();
+            const b = S.bags, i = S.items;
+            S.bags = battle.enemy.bags; S.items = battle.foeData.items;
+            try { return fn(); } finally { S.bags = b; S.items = i; }
+        }
         function pickAtGrid(gx, gy) {
             if (!bagOnlyMode) {
                 const im = buildItemMap(S.items);
@@ -3429,6 +3511,7 @@
 
             // 3) 전투 중 / 전투 결과 화면
             if (S.phase === "battle" || S.phase === "result") {
+                if (ptIn(p.x, p.y, PEEK_BTN)) { peek = !peek; hoverItem = null; BpAudio.sfx("page"); return; }
                 // 배속 버튼
                 for (let i = 0; i < 3; i++) {
                     if (ptIn(p.x, p.y, { x: 642 + i * 44, y: 52, w: 40, h: 26 })) {
@@ -3594,10 +3677,16 @@
                 const tr = pickAtTray(p.x, p.y);
                 if (tr) hoverItem = { itemId: tr.itemId, inst: tr };
             } else if ((S.phase === "battle" || S.phase === "result") && battle) {
+                const mx = Math.floor((p.x - (SHOP_X + SHOP_W / 2 - 54)) / 12), my = Math.floor((p.y - (SHOP_Y + 221)) / 12); // 적 배낭 작은 격자
+                if (S.phase === "battle" && mx >= 0 && my >= 0 && mx < GW && my < GH) {
+                    const u = battle.enemy.items.find((o) => getRotShape(o.itemId, o.rot).cells.some(([a, b]) => o.x + a === mx && o.y + b === my));
+                    if (u) hoverItem = { itemId: u.itemId };
+                    return;
+                }
                 if (p.x >= GX && p.x < GX + GW * CELL && p.y >= GY && p.y < GY + GH * CELL) {
                     const gx = Math.floor((p.x - GX) / CELL), gy = Math.floor((p.y - GY) / CELL);
-                    const hit = pickAtGrid(gx, gy);
-                    if (hit) hoverItem = { itemId: hit.obj.itemId, inst: hit.obj };
+                    const hit = withPeek(() => pickAtGrid(gx, gy));
+                    if (hit) hoverItem = peeking() ? { itemId: hit.obj.itemId } : { itemId: hit.obj.itemId, inst: hit.obj };
                 }
             }
         }
@@ -4005,7 +4094,7 @@
             rrect(W / 2 - 300, 52, 600, 56, 10, "#120c0aa0");
             txt("⚔ 출전할 모험가를 선택하세요 ⚔", W / 2, 58, "#ffe6a8", 22, "center", true);
             const mh = D ? -1 : MODES.findIndex((m, i) => ptIn(mouse.x, mouse.y, modeRect(i)));
-            txt(D ? "두 사람의 상점에는 같은 물건이 나옵니다 · 5승을 먼저 하면 이깁니다" : mh >= 0 ? MODES[mh][2] : mode === "online" ? `다른 사람의 배낭과 겨룹니다 · 닉네임 ${myNick()}` : mode === "daily" ? `오늘의 도전 (${todaySeedInfo().label}) · 모두 같은 상점과 상대` : "가방을 넓히고 별(★) 시너지 · 24종 조합식 · 5라운드 전직 유물로 10승에 도전합니다!", W / 2, 90, "#9f97b8", 13, "center");
+            txt(D ? "두 사람의 상점에는 같은 물건이 나옵니다 · 5승을 먼저 하면 이깁니다" : mh >= 0 ? MODES[mh][2] : mode === "online" ? `다른 사람의 배낭과 겨룹니다 · 닉네임 ${myNick()} · 사람 상대 ${getRecord().gw}승 ${getRecord().gl}패` : mode === "daily" ? `오늘의 도전 (${todaySeedInfo().label}) · 모두 같은 상점과 상대` : "가방을 넓히고 별(★) 시너지 · 24종 조합식 · 5라운드 전직 유물로 10승에 도전합니다!", W / 2, 90, "#9f97b8", 13, "center");
 
             if (D && D.st !== "host") { // 친구 대전: 직업 고르기
                 const wait = D.st === "pickwait";
@@ -4123,7 +4212,8 @@
                 btn("green", bAuto.x, bAuto.y, bAuto.w, bAuto.h);
                 txt("✨ 자동배치(Q)", bAuto.x + 46, bAuto.y + 8, "#c8ffd8", 10.5, "center", true);
             } else {
-                txt("🎒 내 결투 배낭 (발동하면 반짝입니다)", GX, 58, "#cbc2e3", 13, "left", true);
+                fit(peeking() ? `🎒 [${battle.enemy.name}] 의 배낭` : "🎒 내 결투 배낭 (발동하면 반짝입니다)", GX, 58, peeking() ? "#ffb0a0" : "#cbc2e3", 13, "left", true, 256);
+                if (battle && (S.phase === "battle" || S.phase === "result")) { btn(peek ? "gold" : "blue", PEEK_BTN.x, PEEK_BTN.y, PEEK_BTN.w, PEEK_BTN.h); txt(peek ? "내 배낭 보기" : "상대 배낭 보기", PEEK_BTN.x + 57, PEEK_BTN.y + 7, peek ? "#1d1a26" : "#f4eefb", 11.5, "center", true); }
             }
 
             // 격자 배경 틀 (안쪽 그림자 + 상단 은은한 하이라이트)
@@ -4160,7 +4250,7 @@
 
             // 배치된 아이템 그리기
             const placed = S.items.filter((it) => it.inGrid);
-            const combatUnits = battle ? battle.player.items : null;
+            const combatUnits = battle ? (peeking() ? battle.enemy : battle.player).items : null;
             for (const it of placed) {
                 const def = ITEMS[it.itemId];
                 const sh = getRotShape(it.itemId, it.rot);
@@ -4902,12 +4992,9 @@
 
             if (S.phase === "battle" && battle) {
                 const mult = [1, 2, 4][S.speedIdx] || 1;
-                const steps = mult * 2;
-                const subDt = (rawDt * mult) / steps;
-                if (battle.duel) { // 화면 속도와 상관없이 1/60초씩 똑같이 나눠 계산
-                    battle.acc += rawDt * mult;
-                    while (battle.acc >= 1 / 60 && !battle.done) { battle.acc -= 1 / 60; stepCombat(battle, 1 / 60, battle.rng); }
-                } else for (let i = 0; i < steps; i++) stepCombat(battle, subDt, Math.random);
+                // 화면 속도와 상관없이 1/60초씩 똑같이 나눠 계산
+                battle.acc += rawDt * mult;
+                while (battle.acc >= 1 / 60 && !battle.done) { battle.acc -= 1 / 60; stepCombat(battle, 1 / 60, battle.rng); }
                 flushBattleEvents();
                 battle.pShake = Math.max(0, battle.pShake - rawDt);
                 battle.eShake = Math.max(0, battle.eShake - rawDt);
@@ -4973,11 +5060,11 @@
             if (S.phase === "select") {
                 drawSelectScreen();
             } else if (S.phase === "relic") {
-                drawBackpackGrid(ts / 1000);
+                withPeek(() => drawBackpackGrid(ts / 1000));
                 drawTrayAndTooltip(); ink = false;
                 drawRelicScreen();
             } else {
-                drawBackpackGrid(ts / 1000);
+                withPeek(() => drawBackpackGrid(ts / 1000));
                 if (S.phase === "shop") drawShopPanel();
                 else if (S.phase === "duelwait") drawDuelWait();
                 else if (S.phase === "battle" || S.phase === "result") drawBattleStage();
@@ -5031,15 +5118,14 @@
             raf = requestAnimationFrame(frame);
         }
 
-        if (loadRun()) {
-            flashBanner(`저장된 여정(라운드 ${S.round} · ${S.wins}승)을 이어서 진행합니다!`, 2.5);
-            updateScoreUI();
-            BpAudio.playBgm("shop_bgm");
-        } else BpAudio.playBgm("title_bgm");
-        const onHide = () => leaveDuel(true);
+        if (restoreDuel()) { /* 친구 대전 복귀 */ }
+        else if (resumeSolo()) flashBanner(`저장된 여정(라운드 ${S.round} · ${S.wins}승)을 이어서 진행합니다!`, 2.5);
+        else BpAudio.playBgm("title_bgm");
+        const onHide = () => { if (D) { cancelDrag(); keepDuel(); } };
         window.addEventListener("pagehide", onHide);
+        document.addEventListener("visibilitychange", showTitle);
         const invite = typeof GameHub !== "undefined" && GameHub.web && /[?&]room=(\d{6})\b/.exec(location.search); // 초대 링크로 들어옴
-        if (invite) { history.replaceState(null, "", location.pathname); openLobby("duel", invite[1]); }
+        if (invite) { history.replaceState(null, "", location.pathname); if (!D) openLobby("duel", invite[1]); }
         raf = requestAnimationFrame(frame);
 
         return {
@@ -5049,6 +5135,7 @@
                 BpAudio.stopBgm();
                 leaveDuel(); closeLobby();
                 window.removeEventListener("pagehide", onHide);
+                document.removeEventListener("visibilitychange", showTitle);
                 if (nickEl) { nickEl.remove(); nickEl = null; }
                 if (fitRo) fitRo.disconnect();
                 canvas.removeEventListener("mousedown", onMouseDown);
@@ -5089,7 +5176,7 @@
                 "【조작】 마우스 드래그: 구매 · 배치 · 판매 · 제련  |  우클릭 또는 R: 회전  |  Z: 되돌리기  |  Tab: 가방만 이동  |  D: 새로고침  |  K: 조합식 사전 & 도감  |  Space: 결투 시작 / 전술 스킬 / 다음 라운드",
                 "【별(★) 시너지 · 조합 · 5라운드 유물】 아이템의 별 위치에 조건에 맞는 장비를 두면 강화되며, 조합 재료가 맞닿으면 황금 실선(✦조합!)이 생기고 다음 라운드에 상위 장비로 합체됩니다. 5라운드에는 전용 전설 유물을 무료로 선택합니다!",
                 "【운 보정 & 미터기】 상점의 [희망 태그 집중]과 [⚒ 제련 모루]로 원하는 빌드를 완성하고, 전투 중 우측 하단 미터기에서 각 장비의 딜·방어·회복 기여도를 확인하세요.",
-                "【사람과 겨루기】 온라인 결투: 같은 라운드에서 다른 사람이 만든 배낭과 싸웁니다. 전투를 시작할 때 내 닉네임·직업·배낭이 올라갑니다.  |  친구 대전: 방을 만들어 6자리 번호나 초대 링크를 친구에게 알려 주세요. 상점 물건은 두 사람이 같고, 전술은 체력이 55% 이하가 되면 자동으로 나갑니다. 5승을 먼저 하면 이깁니다.",
+                "【사람과 겨루기】 온라인 결투: 같은 라운드에서 다른 사람이 만든 배낭과 싸웁니다. 전투를 시작할 때 내 닉네임·직업·배낭이 올라갑니다.  |  친구 대전: 방을 만들어 6자리 번호나 초대 링크를 친구에게 알려 주세요. 상점 물건은 두 사람이 같고, 전술은 체력이 55% 이하가 되면 자동으로 나갑니다. 5승을 먼저 하면 이깁니다. 새로 고침해도 같은 창에서 4분 안에 열면 대전으로 돌아옵니다.",
                 "【온라인 순위】 모험이 끝나면 닉네임을 적고 [순위에 올리기]를 누르세요. 닉네임·점수·직업·승수·라운드·남은 목숨만 순위에 올라가며, 누르지 않으면 순위에 올라가지 않습니다. 순위는 도감(K)의 [온라인 순위]에서도 볼 수 있습니다. 인터넷이 없어도 게임은 그대로 됩니다.",
             ].join("\n\n"),
             icon(ctx, s) {
