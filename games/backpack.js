@@ -2798,6 +2798,7 @@
             arenaMod.apply(enemyF);
             const foeLines = foeData.npcLines || (ENEMY_ARCHETYPES.find((a) => foeData.name.startsWith(a.name)) || ENEMY_ARCHETYPES[0]).lines;
             battle = {
+                born: performance.now(), // 단추를 두 번 누르는 것을 막을 기준 시각
                 foeLines, player: playerF, enemy: enemyF, foeData, arenaModName: arenaMod.name,
                 time: 0, done: false, win: false, events: [],
                 pShake: 0, eShake: 0, pLunge: 0, eLunge: 0,
@@ -3554,7 +3555,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 // 전술 개입 버튼
                 if (S.phase === "battle" && battle && !battle.done && !battle.player.tacticUsed) {
                     if (ptIn(p.x, p.y, { x: 786, y: 50, w: 146, h: 30 })) {
-                        if (!battle.duel && useTactic(battle.player, battle.enemy, battle.events)) BpAudio.sfx("tactic");
+                        if (!battle.duel && performance.now() - battle.born > 500 && useTactic(battle.player, battle.enemy, battle.events)) BpAudio.sfx("tactic"); // 결투 시작을 두 번 눌러도 전술이 바로 써지지 않게
                         return;
                     }
                 }
@@ -3897,7 +3898,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 e.preventDefault();
                 if (S.phase === "shop" && !drag) beginBattle();
                 else if (S.phase === "battle" && battle && !battle.done) {
-                    if (!battle.duel && useTactic(battle.player, battle.enemy, battle.events)) BpAudio.sfx("tactic");
+                    if (!battle.duel && performance.now() - battle.born > 500 && useTactic(battle.player, battle.enemy, battle.events)) BpAudio.sfx("tactic"); // 결투 시작을 두 번 눌러도 전술이 바로 써지지 않게
                 } else if (S.phase === "result") proceedNextRound();
             } else if (k === "1" || k === "2" || k === "3") {
                 if (S.phase === "battle" || S.phase === "result") { S.speedIdx = Number(k) - 1; BpAudio.sfx("lock"); }
