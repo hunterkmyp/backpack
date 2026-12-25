@@ -2361,7 +2361,7 @@
     }
     function unlockCodex(ids) {
         try {
-            const cur = JSON.parse(localStorage.getItem(CODEX_KEY) || "{}");
+            const cur = getCodexMap();
             let changed = false;
             for (const id of ids) { if (id && ITEMS[id] && !cur[id]) { cur[id] = 1; changed = true; } }
             if (changed) localStorage.setItem(CODEX_KEY, JSON.stringify(cur));
@@ -2369,18 +2369,18 @@
         } catch { return {}; }
     }
     function getCodexMap() {
-        try { return JSON.parse(localStorage.getItem(CODEX_KEY) || "{}"); } catch { return {}; }
+        try { const c = JSON.parse(localStorage.getItem(CODEX_KEY)); return c && typeof c === "object" && !Array.isArray(c) ? c : {}; } catch { return {}; } // 저장값이 깨졌으면 빈 도감
     }
     function recordHallOfFame(entry) {
         try {
-            const list = JSON.parse(localStorage.getItem(HOF_KEY) || "[]");
+            const list = getHallOfFame();
             list.unshift(entry);
             while (list.length > 12) list.pop();
             localStorage.setItem(HOF_KEY, JSON.stringify(list));
         } catch { /* 무시 */ }
     }
     function getHallOfFame() {
-        try { return JSON.parse(localStorage.getItem(HOF_KEY) || "[]"); } catch { return []; }
+        try { const h = JSON.parse(localStorage.getItem(HOF_KEY)); return Array.isArray(h) ? h.filter((x) => x && typeof x === "object") : []; } catch { return []; } // 저장값이 깨졌으면 빈 목록
     }
 
     function generateEnemyBuild(round, rng, noGhost) {
