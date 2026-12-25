@@ -216,11 +216,12 @@ function startPortrait() {
 function startThumbs() {
   if (!matchMedia("(pointer:coarse)").matches) return;
   const act = $("act"), body = document.body, portrait = matchMedia("(orientation:portrait)");
-  let sig = "";
+  let sig = "", phase = "", since = 0; // 장면이 바뀐 시각
   const draw = () => {
     requestAnimationFrame(draw);
     if (!inst) return;
     const v = inst.view(), p = portrait.matches, list = [];
+    if (v.phase !== phase) { phase = v.phase; since = performance.now(); }
     const add = (key, text, cls = "", off = false) => list.push([key, text, cls, off]);
     if (!v.modal) {
       if (v.phase === "shop") {
@@ -248,7 +249,9 @@ function startThumbs() {
     }
     return changed;
   };
-  act.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && inst) { inst.unlock?.(); inst.key({ key: b.dataset.key, preventDefault() {} }); b.blur(); } });
+  act.addEventListener("click", (e) => { const b = e.target.closest("button");
+    // 빠르게 두 번 누를 때: 큰 단추는 뜻이 바뀐 직후(0.5초)에는 받지 않음 ("다음" → 곧바로 "결투 시작" 방지)
+    if (b && inst && !(b.classList.contains("main") && (inst.view().phase !== phase || performance.now() - since < 500))) { inst.unlock?.(); inst.key({ key: b.dataset.key, preventDefault() {} }); b.blur(); } });
   requestAnimationFrame(draw);
 }
 
