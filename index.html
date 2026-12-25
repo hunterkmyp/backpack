@@ -38,6 +38,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17100c;color:#f0e2c0;
 body.thumbs-p #act{display:flex;padding:6px 6px max(6px,env(safe-area-inset-bottom));border-top:1px solid #6e4a2a}
 body.thumbs-p #act button{flex:1}
 body.thumbs-p #act button.main{flex:2.4}
+/* 좁은 세로 화면: 단추 7개가 겹치지 않게 간격과 글자를 줄임 */
+@media (max-width:480px){body.thumbs-p #act{gap:3px;padding-left:4px;padding-right:4px}body.thumbs-p #act button:not(.main){flex:1 1 0;font-size:clamp(9px,2.8vw,11.5px);padding:3px 0}body.thumbs-p #act button.menu{flex:0 0 36px;font-size:20px}body.thumbs-p #act button.main{flex:1.9 1 0;font-size:clamp(12px,3.9vw,15px)}}
 body.thumbs-l #app{flex-direction:row}
 body.thumbs-l #act{display:flex;flex-direction:column;justify-content:flex-end;width:84px;flex:none;padding:6px;padding-right:max(6px,env(safe-area-inset-right));border-left:1px solid #6e4a2a}
 body.thumbs-l #act button{flex:1 1 0;min-height:0;max-height:64px}
@@ -287,8 +289,8 @@ function startThumbs() {
     const add = (key, text, cls = "", off = false) => list.push([key, text, cls, off]);
     if (!v.modal) {
       if (v.phase === "shop") {
-        add("d", "🎲\n새로고침");
-        add("z", "↩\n되돌리기", "", !v.undo);
+        add("d", p ? "🎲\n새로\n고침" : "🎲\n새로고침");
+        add("z", p ? "↩\n되돌\n리기" : "↩\n되돌리기", "", !v.undo);
         add("Tab", "🎒\n가방 이동", v.bagOnly ? "on" : "");
         add("__evac", "📥\n꺼내기");
         add("q", "✨\n자동 배치");
