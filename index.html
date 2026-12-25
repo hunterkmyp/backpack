@@ -40,14 +40,28 @@ body.thumbs-p #act button{flex:1}
 body.thumbs-p #act button.main{flex:2.4}
 body.thumbs-l #app{flex-direction:row}
 body.thumbs-l #act{display:flex;flex-direction:column;justify-content:flex-end;width:84px;flex:none;padding:6px;padding-right:max(6px,env(safe-area-inset-right));border-left:1px solid #6e4a2a}
-body.thumbs-l #act button.main{min-height:84px;font-size:14px}
+body.thumbs-l #act button{flex:1 1 0;min-height:0;max-height:64px}
+body.thumbs-l #act button.main{flex:1.8 1 0;max-height:110px;font-size:14px}
+/* 폰: 메뉴는 ☰ 하나로 접고, 게임 화면을 방향에 맞게 다시 배치 */
+#act button.menu{font-size:22px}
+body.thumbs-p #act button.menu{flex:0 0 46px}
+body.thumbs-p #act:has(button:only-child){justify-content:flex-start}
+body.thumbs-l #act{justify-content:flex-start}
+body.thumbs-l #act button.menu{flex:0 0 40px}
+body.thumbs-l #act button.menu + button{margin-top:auto}
+body.phone #bar{display:none}
+body.phone.menu #bar{display:flex;flex-direction:column;align-items:stretch;gap:8px;position:fixed;z-index:9001;left:50%;top:50%;transform:translate(-50%,-50%);width:230px;max-height:96vh;overflow:auto;padding:12px;border:2px solid #8a6430;border-radius:10px;font-size:15px}
+body.phone.menu #bar a,body.phone.menu #bar button{font-size:15px;padding:9px;text-align:center}
+body.phone.menu #score{display:block;margin:0;text-align:center}
+#shade{display:none;position:fixed;inset:0;z-index:9000;background:#000a}
+body.phone.menu #shade{display:block}
+body.remix #game{position:relative;overflow:hidden}
+body.remix #game canvas:not(#view){position:absolute;left:0;top:0;visibility:hidden}
+body.remix #view{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-touch-callout:none}
 body.portrait #bar{flex-wrap:wrap;justify-content:center;font-size:12px;padding:max(3px,env(safe-area-inset-top)) 4px 3px}
 body.portrait #bar{gap:4px}
 body.portrait #bar a,body.portrait #bar button{padding:5px 5px;font-size:11.5px}
 body.portrait #score{display:none}
-body.portrait #game{position:relative;overflow:hidden}
-body.portrait #game canvas:not(#view){position:absolute;left:0;top:0;visibility:hidden}
-body.portrait #view{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;-webkit-touch-callout:none}
 #tip{position:fixed;left:8px;right:8px;bottom:max(8px,env(safe-area-inset-bottom));z-index:9000;display:none;padding:10px 12px;background:#ecd9ab;color:#2a1a10;border:2px solid #8a5a20;border-radius:6px;font-size:13px;text-align:center}
 @media (max-height:480px){#app{flex-direction:row}#bar{flex-direction:column;justify-content:center;align-items:stretch;padding:4px;padding-left:max(4px,env(safe-area-inset-left));border:0;border-right:1px solid #6e4a2a;font-size:11px;text-align:center}#bar a,#bar button{padding:7px 5px}#score{display:none}#game{min-width:0}}
 </style>
@@ -66,6 +80,7 @@ body.portrait #view{display:block;position:absolute;inset:0;width:100%;height:10
   <div id="game"></div>
   <div id="act" aria-label="게임 단추"></div>
 </div>
+<div id="shade"></div>
 <div id="help"><div><span id="helpText"></span><br><button>닫기</button></div></div>
 <div id="tip"></div>
 <script>
@@ -156,9 +171,50 @@ function layout(v) {
   return { out, h: y };
 }
 const source = () => box.querySelector("canvas:not(#view)");
+// ---- 폰 가로 화면: 겹치는 단추 줄을 빼고 두 칸으로 다시 배치 ----
+function layoutWide(v) {
+  const out = [];
+  const put = ([sx, sy, sw, sh], dx, dy, dw) => { const dh = (sh * dw) / sw; out.push({ sx, sy, sw, sh, dx, dy, dw, dh }); return dy + dh + 4; };
+  const top = [150, 4, 548, 40], menu = [786, 8, 158, 34], quit = [696, 10, 88, 31], grid = [24, 88, 394, 314], banner = [170, 402, 620, 24];
+  const info = [434, 424, 502, 156], stage = [434, 92, 502, 311], tray = [28, 424, 386, 156];
+  const head = (W) => { // 윗줄: 상태 · (나가기) · 도감/소리
+    const x = (W - 548 - 190 - (v.duel ? 96 : 0)) / 2;
+    put(top, x, 2, 548);
+    if (v.duel) put(quit, x + 552, 8, 88);
+    put(menu, x + 552 + (v.duel ? 96 : 0), 5, 186);
+    return 46;
+  };
+  let W = 900, H = 0;
+  if (v.phase === "select") {
+    if (v.duel) head(W); else put(menu, 357, 4, 186); // 직업 고르기에는 상태 줄이 비어 있어 뺌
+    H = put([28, 58, 908, 480], 0, 46, 900);
+  } else if (v.phase === "shop") {
+    let y = head(W), L = y, R = y;
+    if (v.duel) L = put([452, 48, 304, 35], 45, L, 304);
+    L = put(grid, 0, L, 394); L = put(tray, 0, L, 394);
+    R = put([434, 92, 502, 311], 398, R, 502); R = put(banner, 398, R, 502); R = put(info, 398, R, 502);
+    H = Math.max(L, R);
+  } else if (v.phase === "relic") {
+    let y = head(W);
+    if (v.duel) y = put([452, 48, 304, 35], 298, y, 304);
+    y = put([230, 60, 500, 92], 200, y, 500);
+    put([196, 156, 264, 320], 184, y, 264); H = put([500, 156, 264, 320], 452, y, 264);
+  } else if (v.phase === "battle" || v.phase === "result" || v.phase === "duelwait") {
+    W = 1000; let y = head(W), L = y, R = y;
+    L = put([24, 48, 390, 36], 0, L, 390); L = put(grid, 0, L, 390);
+    if (v.phase !== "duelwait") L = put(info, 0, L, 390);
+    R = put(stage, 394, R, 606);
+    H = Math.max(L, R);
+  } else { // 끝 화면
+    head(W);
+    if (v.duel) H = put([216, 100, 528, 426], 186, 46, 528);
+    else { put([216, 100, 528, 426], 85, 46, 528); H = put([750, 106, 200, 420], 617, 46, 198); }
+  }
+  return { out, w: W, h: H };
+}
 // 손가락이 닿은 세로 화면 위치 → 원본 게임 화면의 마우스 위치
 function toGame(t) {
-  if (!document.body.classList.contains("portrait")) return { clientX: t.clientX, clientY: t.clientY };
+  if (!document.body.classList.contains("remix")) return { clientX: t.clientX, clientY: t.clientY };
   const view = $("view").getBoundingClientRect(), r = source().getBoundingClientRect();
   let x = t.clientX - view.left, y = t.clientY - view.top, gx = -100, gy = -100;
   finger = { x, y };
@@ -171,12 +227,12 @@ function startPortrait() {
   const view = document.createElement("canvas"); view.id = "view";
   // 게임이 입력 칸 위치를 매 화면 다시 쓰므로, 옮길 위치는 우선순위가 높은 스타일 규칙으로 지정
   const nickCss = document.head.appendChild(document.createElement("style"));
-  const ctx = view.getContext("2d"), mq = matchMedia("(orientation:portrait) and (pointer:coarse)");
+  const ctx = view.getContext("2d"), mq = matchMedia("(pointer:coarse)"), tall = matchMedia("(orientation:portrait)");
   const draw = () => {
     requestAnimationFrame(draw);
-    const on = mq.matches;
-    if (on !== document.body.classList.contains("portrait")) {
-      document.body.classList.toggle("portrait", on); GameHub.portrait = on;
+    const on = mq.matches, up = on && tall.matches;
+    if (on !== document.body.classList.contains("remix") || up !== document.body.classList.contains("portrait")) {
+      document.body.classList.toggle("remix", on); document.body.classList.toggle("portrait", up); GameHub.portrait = on;
       dispatchEvent(new Event("resize"));
     }
     if (!on || !inst) { nickCss.textContent = ""; return; }
@@ -186,17 +242,18 @@ function startPortrait() {
     ctx.setTransform(d, 0, 0, d, 0, 0); ctx.fillStyle = "#17100c"; ctx.fillRect(0, 0, w, h);
     ctx.imageSmoothingQuality = "high";
     const k2 = src.width / 960, cut = (p, x, y, dw, dh) => ctx.drawImage(src, p.sx * k2, p.sy * k2, p.sw * k2, p.sh * k2, x, y, dw, dh);
-    turned = v.modal === "codex";
+    turned = up && v.modal === "codex";
     if (turned) { // 도감은 넓어서 눕혀서 보여 줌 (폰을 옆으로 기울여 보기)
       const p = { sx: 64, sy: 54, sw: 832, sh: 508 }; pieces = [p];
       const k = Math.min(w / p.sh, h / p.sw); fit = { k, x: (w - p.sh * k) / 2, y: (h - p.sw * k) / 2 };
       ctx.save(); ctx.translate(fit.x + p.sh * k, fit.y); ctx.rotate(Math.PI / 2); cut(p, 0, 0, p.sw * k, p.sh * k); ctx.restore();
     } else {
       let L;
-      if (v.modal === "vol") L = { out: [{ sx: 330, sy: 210, sw: 300, sh: 180, dx: 30, dy: 200, dw: 440, dh: 264 }], h: 700 };
-      else L = layout(v);
+      if (v.modal === "vol") L = up ? { out: [{ sx: 330, sy: 210, sw: 300, sh: 180, dx: 30, dy: 200, dw: 440, dh: 264 }], w: 500, h: 700 } : { out: [{ sx: 330, sy: 210, sw: 300, sh: 180, dx: 0, dy: 0, dw: 300, dh: 180 }], w: 300, h: 180 };
+      else if (v.modal === "codex") L = { out: [{ sx: 64, sy: 54, sw: 832, sh: 508, dx: 0, dy: 0, dw: 832, dh: 508 }], w: 832, h: 508 };
+      else L = up ? { ...layout(v), w: 500 } : layoutWide(v);
       pieces = L.out;
-      const k = Math.min(w / 500, h / L.h); fit = { k, x: (w - 500 * k) / 2, y: (h - L.h * k) / 2 };
+      const k = Math.min(w / L.w, h / L.h); fit = { k, x: (w - L.w * k) / 2, y: (h - L.h * k) / 2 };
       for (const p of pieces) cut(p, fit.x + p.dx * k, fit.y + p.dy * k, p.dw * k, p.dh * k);
     }
     if (v.drag && finger) { const s = fit.k * 1.1, iw = v.drag.lw * s, ih = v.drag.lh * s; ctx.globalAlpha = 0.92; ctx.drawImage(v.drag, finger.x - iw / 2, finger.y - ih / 2, iw, ih); ctx.globalAlpha = 1; }
@@ -216,15 +273,21 @@ function startPortrait() {
 function startThumbs() {
   if (!matchMedia("(pointer:coarse)").matches) return;
   const act = $("act"), body = document.body, portrait = matchMedia("(orientation:portrait)");
+  body.classList.add("phone");
+  const menu = (on) => body.classList.toggle("menu", on);
+  $("shade").onclick = () => menu(false);
+  $("bar").addEventListener("click", (e) => { if (e.target.closest("a,button")) menu(false); });
   let sig = "", phase = "", since = 0; // 장면이 바뀐 시각
   const draw = () => {
     requestAnimationFrame(draw);
     if (!inst) return;
     const v = inst.view(), p = portrait.matches, list = [];
+    list.push(["__menu", "☰", "menu", false]);
     if (v.phase !== phase) { phase = v.phase; since = performance.now(); }
     const add = (key, text, cls = "", off = false) => list.push([key, text, cls, off]);
     if (!v.modal) {
       if (v.phase === "shop") {
+        add("d", "🎲\n새로고침");
         add("z", "↩\n되돌리기", "", !v.undo);
         add("Tab", "🎒\n가방 이동", v.bagOnly ? "on" : "");
         add("__evac", "📥\n꺼내기");
@@ -236,9 +299,7 @@ function startThumbs() {
         else if (!v.duel) add(" ", v.tactic ? "⚡ " + v.tactic : "⚡ 전술 사용됨", "main", !v.tactic);
       }
     }
-    // 세로: 누를 것이 있을 때만 / 가로: 남는 폭이 있으면 자리를 계속 둠
-    const room = innerWidth - 64 - innerHeight * 1.6 >= 84;
-    const changed = [body.classList.toggle("thumbs-p", p && list.length > 0), body.classList.toggle("thumbs-l", !p && room)];
+    body.classList.toggle("thumbs-p", p); body.classList.toggle("thumbs-l", !p);
     const next = JSON.stringify(list);
     if (next !== sig) {
       sig = next;
@@ -247,9 +308,9 @@ function startThumbs() {
         return b;
       }));
     }
-    return changed;
   };
   act.addEventListener("click", (e) => { const b = e.target.closest("button");
+    if (b && b.dataset.key === "__menu") { menu(true); return; }
     // 빠르게 두 번 누를 때: 큰 단추는 뜻이 바뀐 직후(0.5초)에는 받지 않음 ("다음" → 곧바로 "결투 시작" 방지)
     if (b && inst && !(b.classList.contains("main") && (inst.view().phase !== phase || performance.now() - since < 500))) { inst.unlock?.(); inst.key({ key: b.dataset.key, preventDefault() {} }); b.blur(); } });
   requestAnimationFrame(draw);
