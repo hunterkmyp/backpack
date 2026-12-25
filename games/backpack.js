@@ -3300,7 +3300,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             }
             if (packed > 0) {
                 BpAudio.sfx("sparkle");
-                flashBanner(`✨ 자동 배치 완료! ${packed}개 장비를 빈 가방 칸에 넣었습니다.`, 2.0);
+                flashBanner(`✨ 자동 배치 완료! ${packed}개 장비를 넣었습니다. ⟳로 방향을 바꿀 수 있습니다.`, 2.0);
                 saveRun();
             } else {
                 undoStack.pop();
@@ -3390,26 +3390,70 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             return null;
         }
 
+        // 지금 돌릴 수 있는 아이템: 마우스를 올렸거나 마지막으로 누른 장비 (가방 제외)
+        function rotTarget() {
+            const it = S.phase === "shop" && hoverItem && hoverItem.inst;
+            return it && !ITEMS[it.itemId].isBag && S.items.includes(it) ? it : null;
+        }
+        // 회전 단추(⟳) 위치: 아이템 맨 윗줄 오른쪽 칸 안 (마우스 화면에서만)
+        function rotHandle() {
+            if (drag || showCodexModal || showVolModal || (typeof GameHub !== "undefined" && GameHub.touch)) return null;
+            const it = rotTarget();
+            if (!it) return null;
+            if (!it.inGrid) return { x: it.sx + 15, y: it.sy - 15, r: 10 };
+            const cells = getRotShape(it.itemId, it.rot).cells;
+            const top = Math.min(...cells.map((c) => c[1])), right = Math.max(...cells.filter((c) => c[1] === top).map((c) => c[0]));
+            return { x: GX + (it.x + right + 1) * CELL - 12, y: GY + (it.y + top) * CELL + 12, r: 10 };
+        }
+        function drawRotateHint() {
+            const h = rotHandle();
+            if (h) {
+                rrect(h.x - h.r, h.y - h.r, h.r * 2, h.r * 2, h.r, "#ffd66b", "#1d1a26", 2);
+                txt("⟳", h.x, h.y - 9, "#1d1a26", 16, "center", true);
+            }
+            if (drag && !(typeof GameHub !== "undefined" && GameHub.touch)) {
+                const w = 150, x = Math.max(4, Math.min(W - w - 4, mouse.x - w / 2)), y = mouse.y > H - 90 ? mouse.y - 72 : mouse.y + 44;
+                rrect(x, y, w, 22, 11, "#1d1a26ee", "#ffd66b", 1.5);
+                txt("⟳ 우클릭 · 휠 · R 회전", x + w / 2, y + 4, "#ffd66b", 11.5, "center", true);
+            }
+        }
+
         function rotateActive() {
             if (drag) {
                 drag.rot = (drag.rot + 1) % 4;
                 BpAudio.sfx("rotate");
                 return;
             }
-            if (S.phase === "shop" && hoverItem && hoverItem.inst && hoverItem.inst.inGrid && !ITEMS[hoverItem.itemId].isBag) {
-                const it = hoverItem.inst;
-                const nr = (it.rot + 1) % 4;
-                const chk = checkPlacement(it.itemId, nr, it.x, it.y, S.bags, S.items, it.uid);
+            const it = rotTarget();
+            if (!it) return;
+            const nr = (it.rot + 1) % 4;
+            if (!it.inGrid) { pushUndo(); it.rot = nr; BpAudio.sfx("rotate"); saveRun(); return; }
+            // 제자리에서 안 되면 가까운 칸(2칸 이내)으로 옮겨서 돌림
+            const near = [];
+            for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) near.push([dx, dy]);
+            near.sort((a, b) => Math.abs(a[0]) + Math.abs(a[1]) - Math.abs(b[0]) - Math.abs(b[1]));
+            for (const [dx, dy] of near) {
+                const chk = checkPlacement(it.itemId, nr, it.x + dx, it.y + dy, S.bags, S.items, it.uid);
                 if (chk.ok && !chk.swapItem) {
                     pushUndo();
-                    it.rot = nr;
+                    it.rot = nr; it.x += dx; it.y += dy;
                     BpAudio.sfx("rotate");
                     saveRun();
-                } else {
-                    BpAudio.sfx("error");
+                    return;
                 }
             }
+            BpAudio.sfx("error");
+            flashBanner("돌릴 자리가 없습니다. 끌어서 든 채로 돌려 보세요.", 1.8);
         }
+
+        function onWheel(e) {
+            if (!drag && !rotTarget()) return;
+            e.preventDefault();
+            if (e.timeStamp - wheelAt < 180) return;
+            wheelAt = e.timeStamp;
+            rotateActive();
+        }
+        let wheelAt = -1e9;
 
         // 마우스 이벤트 핸들링
         function onMouseDown(e) {
@@ -3424,6 +3468,8 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             }
             if (e.button !== 0) return;
             if (drag) cancelDrag(); // 이전 끌기가 끝나지 않았으면 제자리에 돌려놓음
+            const rh = rotHandle();
+            if (rh && Math.hypot(p.x - rh.x, p.y - rh.y) <= rh.r + 2) { rotateActive(); return; }
 
             // 도감 & 조합 사전 팝업 클릭 처리
             if (showCodexModal) {
@@ -3880,6 +3926,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
         canvas.addEventListener("mousemove", onMouseMove);
         window.addEventListener("mouseup", onMouseUp);
         canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+        canvas.addEventListener("wheel", onWheel, { passive: false });
 
         // 키보드 단축키 (Esc, F2, M 절대 침범 안 함)
         function onKey(e) {
@@ -4543,12 +4590,12 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             if (!hoverItem && typeof GameHub !== "undefined" && GameHub.touch) {
                 fit("💡 물건을 살짝 누르면 설명이 보입니다.", INFO_X + 16, INFO_Y + 18, "#9c94b8", 14, "left", false, INFO_W - 32);
                 fit("• 손가락으로 끌어서 가방에 놓거나 판매합니다.", INFO_X + 16, INFO_Y + 46, "#cbc3e0", 14, "left", false, INFO_W - 32);
-                fit("• 끄는 중에 다른 손가락으로 톡 누르면 회전합니다.", INFO_X + 16, INFO_Y + 74, "#ffd66b", 14, "left", false, INFO_W - 32);
+                fit("• 회전: 누른 뒤 ⟳ 단추 (끄는 중엔 다른 손가락 톡)", INFO_X + 16, INFO_Y + 74, "#ffd66b", 14, "left", false, INFO_W - 32);
                 return;
             }
             if (!hoverItem) {
                 fit("💡 아이템 위에 마우스를 올리면 상세 능력치·시너지·조합식이 표시됩니다.", INFO_X + 16, INFO_Y + 18, "#9c94b8", 12.5, "left", false, INFO_W - 32);
-                fit("• 우클릭 또는 [R]: 아이템 회전   • [Z]: 배치 되돌리기   • [Tab]: 가방만 옮기기", INFO_X + 16, INFO_Y + 46, "#cbc3e0", 12, "left", false, INFO_W - 32);
+                fit("• 회전: ⟳ 단추 · 우클릭 · 휠 · [R]   • [Z]: 배치 되돌리기   • [Tab]: 가방만 옮기기", INFO_X + 16, INFO_Y + 46, "#cbc3e0", 12, "left", false, INFO_W - 32);
                 fit("• 인접한 재료에 황금 실선(✦조합!)이 뜨면 다음 라운드에 상위 장비로 합체됩니다.", INFO_X + 16, INFO_Y + 70, "#ffd66b", 12, "left", false, INFO_W - 32);
                 fit("• 원하는 아이템이 안 나올 땐 [희망 태그 집중]과 [⚒ 제련 모루]를 활용하세요!", INFO_X + 16, INFO_Y + 94, "#8cc8ff", 12, "left", false, INFO_W - 32);
                 return;
@@ -5108,6 +5155,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 else if (S.phase === "duelwait") drawDuelWait();
                 else if (S.phase === "battle" || S.phase === "result") drawBattleStage();
                 drawTrayAndTooltip(); ink = false;
+                if (S.phase === "shop") drawRotateHint();
 
                 // 드래그 중인 아이템 마우스 커서 위 렌더링 (폰 세로 화면은 웹 껍데기가 손가락 위치에 그림)
                 if (drag && !(typeof GameHub !== "undefined" && GameHub.portrait)) {
@@ -5179,6 +5227,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 if (nickEl) { nickEl.remove(); nickEl = null; }
                 if (fitRo) fitRo.disconnect();
                 canvas.removeEventListener("mousedown", onMouseDown);
+                canvas.removeEventListener("wheel", onWheel);
                 canvas.removeEventListener("mousemove", onMouseMove);
                 window.removeEventListener("mouseup", onMouseUp);
             },
@@ -5186,7 +5235,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             unlock: () => BpAudio.sync(), // 폰: 손가락을 뗄 때 소리 켜기
             // 폰 세로 화면에서 화면 조각을 다시 배치할 때 쓰는 상태
             view: () => ({ phase: S.phase, duel: !!D, undo: undoStack.length > 0, bagOnly: bagOnlyMode, speed: S.speedIdx | 0,
-                tactic: S.phase === "battle" && battle && !battle.done && !battle.duel && !battle.player.tacticUsed ? (CLASSES.find((c) => c.id === S.classId) || CLASSES[0]).tactic.name : "", modal: showCodexModal ? "codex" : showVolModal ? "vol" : "", drag: drag ? getCachedIcon(drag.itemId, drag.rot) : null }),
+                tactic: S.phase === "battle" && battle && !battle.done && !battle.duel && !battle.player.tacticUsed ? (CLASSES.find((c) => c.id === S.classId) || CLASSES[0]).tactic.name : "", modal: showCodexModal ? "codex" : showVolModal ? "vol" : "", canRotate: !!drag || !!rotTarget(), drag: drag ? getCachedIcon(drag.itemId, drag.rot) : null }),
             inDuel: () => !!D,
             quitDuel,
             buttons: [
@@ -5217,7 +5266,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             desc: "4직업·전직 유물·24종 조합 배낭 오토배틀러!",
             help: [
                 "【목표】 4명의 모험가(숲지기·연금술사·화염술사·강철전사) 중 하나를 골라 배낭을 넓히고 장비를 배치해 10승(서바이벌 15승)에 도전하세요! [오늘의 도전]을 켜면 그날의 고정 시드로 공정한 빌드를 겨룰 수 있습니다.",
-                "【조작】 마우스 드래그: 구매 · 배치 · 판매 · 제련  |  우클릭 또는 R: 회전  |  Z: 되돌리기  |  Tab: 가방만 이동  |  D: 새로고침  |  K: 조합식 사전 & 도감  |  Space: 결투 시작 / 전술 스킬 / 다음 라운드",
+                "【조작】 마우스 드래그: 구매 · 배치 · 판매 · 제련  |  아이템의 ⟳ 단추 · 우클릭 · 휠 · R: 회전  |  Z: 되돌리기  |  Tab: 가방만 이동  |  D: 새로고침  |  K: 조합식 사전 & 도감  |  Space: 결투 시작 / 전술 스킬 / 다음 라운드",
                 "【별(★) 시너지 · 조합 · 5라운드 유물】 아이템의 별 위치에 조건에 맞는 장비를 두면 강화되며, 조합 재료가 맞닿으면 황금 실선(✦조합!)이 생기고 다음 라운드에 상위 장비로 합체됩니다. 5라운드에는 전용 전설 유물을 무료로 선택합니다!",
                 "【운 보정 & 미터기】 상점의 [희망 태그 집중]과 [⚒ 제련 모루]로 원하는 빌드를 완성하고, 전투 중 우측 하단 미터기에서 각 장비의 딜·방어·회복 기여도를 확인하세요.",
                 "【사람과 겨루기】 온라인 결투: 같은 라운드에서 다른 사람이 만든 배낭과 싸웁니다. 전투를 시작할 때 내 닉네임·직업·배낭이 올라갑니다.  |  친구 대전: 방을 만들어 6자리 번호나 초대 링크를 친구에게 알려 주세요. 상점 물건은 두 사람이 같고, 전술은 체력이 55% 이하가 되면 자동으로 나갑니다. 5승을 먼저 하면 이깁니다. 새로 고침해도 같은 창에서 4분 안에 열면 대전으로 돌아옵니다.",

@@ -135,7 +135,7 @@ if (phone && !installed) {
   if (fsReq) addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && !fsOn() && !(e.target.closest && e.target.closest("#bar,#shade,[data-key=__menu]")) && e.target.tagName !== "INPUT") goFull(); /* 입력 칸을 누를 때는 그대로 */ }, true);
   else tip();
 }
-$("bHelp").onclick = () => { $("helpText").textContent = def.help + "\n\n【폰 조작】 손가락으로 끌어서 놓습니다. 끄는 동안 다른 손가락으로 화면을 톡 누르면 회전합니다. 살짝 누르면 설명이 보입니다."; $("help").style.display = "flex"; };
+$("bHelp").onclick = () => { $("helpText").textContent = def.help + "\n\n【폰 조작】 손가락으로 끌어서 놓습니다. 끄는 동안 다른 손가락으로 화면을 톡 누르면 회전합니다. 아이템을 살짝 누른 뒤 ⟳ 회전 단추를 눌러도 됩니다. 살짝 누르면 설명이 보입니다."; $("help").style.display = "flex"; };
 $("help").onclick = (e) => { if (e.target === $("help") || e.target.tagName === "BUTTON") $("help").style.display = "none"; };
 for (const b of document.querySelectorAll("#bar button")) b.addEventListener("click", () => b.blur());
 
@@ -259,6 +259,12 @@ function startPortrait() {
       for (const p of pieces) cut(p, fit.x + p.dx * k, fit.y + p.dy * k, p.dw * k, p.dh * k);
     }
     if (v.drag && finger) { const s = fit.k * 1.1, iw = v.drag.lw * s, ih = v.drag.lh * s; ctx.globalAlpha = 0.92; ctx.drawImage(v.drag, finger.x - iw / 2, finger.y - ih / 2, iw, ih); ctx.globalAlpha = 1; }
+    if (v.drag && finger) { // 끄는 동안 회전 방법 안내
+      const t = "⟳ 다른 손가락으로 톡 = 회전"; ctx.font = "bold 14px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const tw = ctx.measureText(t).width + 20, x = Math.max(tw / 2 + 4, Math.min(w - tw / 2 - 4, finger.x)), y = finger.y > 130 ? finger.y - 100 : finger.y + 90;
+      ctx.fillStyle = "#1d1a26ee"; ctx.fillRect(x - tw / 2, y - 14, tw, 28); ctx.fillStyle = "#ffd66b"; ctx.fillText(t, x, y);
+      ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
+    }
     // 닉네임 칸(게임이 원본 위치에 놓은 입력 칸)을 조각 위치로 옮김
     const el = box.querySelector(":scope > input"), p = pieces.find((q) => 768 >= q.sx && 768 <= q.sx + q.sw && 442 >= q.sy && 442 <= q.sy + q.sh);
     if (el && p) {
@@ -294,6 +300,7 @@ function startThumbs() {
         add("Tab", "🎒\n가방 이동", v.bagOnly ? "on" : "");
         add("__evac", "📥\n꺼내기");
         add("q", "✨\n자동 배치");
+        add("r", "⟳\n회전", "", !v.canRotate);
         add(" ", v.duel ? "⚔ 준비 완료" : "⚔ 결투 시작", "main");
       } else if (v.phase === "battle" || v.phase === "result") {
         ["1", "2", "4"].forEach((n, i) => add(String(i + 1), n + "배속", v.speed === i ? "on" : ""));
