@@ -79,8 +79,8 @@ body.portrait #score{display:none}
   </div>
   <div id="game"></div>
   <div id="act" aria-label="게임 단추"></div>
+  <div id="shade"></div>
 </div>
-<div id="shade"></div>
 <div id="help"><div><span id="helpText"></span><br><button>닫기</button></div></div>
 <div id="tip"></div>
 <script>
@@ -130,7 +130,7 @@ const installed = matchMedia("(display-mode: fullscreen),(display-mode: standalo
 let tipTimer = 0;
 function tip() { $("tip").textContent = "전체 화면으로 하려면: 공유 단추 → [홈 화면에 추가] → 그 아이콘으로 열기"; $("tip").style.display = "block"; clearTimeout(tipTimer); tipTimer = setTimeout(() => ($("tip").style.display = "none"), 7000); }
 if (phone && !installed) {
-  if (fsReq) addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && !fsOn() && e.target.id !== "bFull" && e.target.tagName !== "INPUT") goFull(); /* 입력 칸을 누를 때는 그대로 */ }, true);
+  if (fsReq) addEventListener("pointerup", (e) => { if (e.pointerType !== "mouse" && !fsOn() && !(e.target.closest && e.target.closest("#bar,#shade,[data-key=__menu]")) && e.target.tagName !== "INPUT") goFull(); /* 입력 칸을 누를 때는 그대로 */ }, true);
   else tip();
 }
 $("bHelp").onclick = () => { $("helpText").textContent = def.help + "\n\n【폰 조작】 손가락으로 끌어서 놓습니다. 끄는 동안 다른 손가락으로 화면을 톡 누르면 회전합니다. 살짝 누르면 설명이 보입니다."; $("help").style.display = "flex"; };
