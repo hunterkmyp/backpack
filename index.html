@@ -29,6 +29,18 @@ html,body{margin:0;height:100%;overflow:hidden;background:#17100c;color:#f0e2c0;
 #help>div{max-width:640px;max-height:84vh;overflow:auto;margin:12px;padding:18px 20px;background:#ecd9ab;color:#2a1a10;border:3px solid #8a5a20;border-radius:6px;white-space:pre-line;line-height:1.6;font-size:14px}
 #help button{font:inherit;margin-top:12px;padding:6px 16px;background:#8a2030;color:#fff;border:0;border-radius:4px;cursor:pointer}
 #view{display:none}
+/* 폰: 엄지로 누르는 큰 단추 줄 (세로 = 아래, 가로 = 오른쪽) */
+#act{display:none;gap:6px;background:#2a1c14;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+#act button{word-break:keep-all;font:inherit;font-size:11.5px;line-height:1.25;color:#f0e2c0;background:#4a3020;border:2px solid #8a6430;border-radius:8px;min-width:0;min-height:48px;padding:4px 2px;cursor:pointer;white-space:pre-line}
+#act button.main{font-size:15px;font-weight:bold;background:#8a2030;border-color:#d9a84a;color:#fff3d0}
+#act button.on{background:#d99b26;color:#1d1a26}
+#act button:disabled{opacity:.4}
+body.thumbs-p #act{display:flex;padding:6px 6px max(6px,env(safe-area-inset-bottom));border-top:1px solid #6e4a2a}
+body.thumbs-p #act button{flex:1}
+body.thumbs-p #act button.main{flex:2.4}
+body.thumbs-l #app{flex-direction:row}
+body.thumbs-l #act{display:flex;flex-direction:column;justify-content:flex-end;width:84px;flex:none;padding:6px;padding-right:max(6px,env(safe-area-inset-right));border-left:1px solid #6e4a2a}
+body.thumbs-l #act button.main{min-height:84px;font-size:14px}
 body.portrait #bar{flex-wrap:wrap;justify-content:center;font-size:12px;padding:max(3px,env(safe-area-inset-top)) 4px 3px}
 body.portrait #bar{gap:4px}
 body.portrait #bar a,body.portrait #bar button{padding:5px 5px;font-size:11.5px}
@@ -52,6 +64,7 @@ body.portrait #view{display:block;position:absolute;inset:0;width:100%;height:10
     <span id="score"></span>
   </div>
   <div id="game"></div>
+  <div id="act" aria-label="게임 단추"></div>
 </div>
 <div id="help"><div><span id="helpText"></span><br><button>닫기</button></div></div>
 <div id="tip"></div>
@@ -67,6 +80,7 @@ const drawMute = () => { $("bMute").textContent = muted ? "소리 켜기" : "소
 const setMute = () => { muted = !muted; try { localStorage.setItem("game.backpack.webmute", muted ? "1" : "0"); } catch { /* 무시 */ } drawMute(); };
 window.GameHub = {
   web: true,
+  touch: matchMedia("(pointer:coarse)").matches, // 폰: 게임 안 안내를 터치용으로
   register(d) { def = d; },
   open() {
     if (inst) inst.stop();
@@ -113,22 +127,22 @@ for (const b of document.querySelectorAll("#bar button")) b.addEventListener("cl
 let pieces = [], fit = { k: 1, x: 0, y: 0 }, turned = false, finger = null;
 function layout(v) {
   const rows = [], row = (...p) => rows.push(p);
-  const top = [8, 4, 692, 40, 0, 500], grid = [24, 88, 394, 314, 20, 460], banner = [170, 402, 620, 24, 3, 494];
-  const menu = [786, 8, 158, 34, 6, 186], quit = [696, 10, 88, 31, 198, 66], start = [762, 46, 174, 42, 270, 224];
+  const top = [150, 4, 548, 40, 0, 500], grid = [24, 88, 394, 314, 20, 460], banner = [170, 402, 620, 24, 3, 494];
+  const menu = [786, 8, 158, 34, 6, 186], quit = [696, 10, 88, 31, 198, 66];
   const info = [434, 424, 502, 156, 3, 494], stage = [434, 92, 502, 311, 3, 494];
-  row(top);
+  if (v.phase !== "select") row(top); // 직업 선택 화면의 윗줄은 비어 있음
   const bar = (...more) => row(menu, ...(v.duel ? [quit] : []), ...more);
   if (v.phase === "select") {
     bar(); row([230, 52, 500, 58, 0, 500]);
     for (const i of [0, 2]) row([168 + i * 157, 111, 153, 31, 4, 244], [325 + i * 157, 111, 153, 31, 252, 244]);
     for (const i of [0, 2]) row([34 + i * 228, 150, 214, 382, 4, 244], [262 + i * 228, 150, 214, 382, 252, 244]);
   } else if (v.phase === "shop") {
-    bar(start); row([28, 50, 418, 38, 3, 494]); if (v.duel) row([452, 48, 304, 35, 98, 304]);
+    bar(); if (v.duel) row([452, 48, 304, 35, 98, 304]); // 되돌리기·결투 시작 등은 아래 큰 단추 줄에
     row(grid); row(banner); row([434, 92, 502, 311, 3, 494]); row([28, 424, 386, 156, 57, 386]); row(info);
   } else if (v.phase === "relic") {
     bar(); if (v.duel) row([452, 48, 304, 35, 98, 304]); row([230, 60, 500, 92, 0, 500]); row([196, 156, 264, 320, 3, 245], [500, 156, 264, 320, 252, 245]);
   } else if (v.phase === "battle" || v.phase === "result" || v.phase === "duelwait") {
-    bar(); row([24, 48, 390, 36, 5, 490]); if (v.phase !== "duelwait") row([636, 48, 300, 36, 100, 300]);
+    bar(); row([24, 48, 390, 36, 5, 490]);
     row(stage); row(banner); row(grid); if (v.phase !== "duelwait") row(info);
   } else { // 끝 화면
     bar(); row([216, 100, 528, 426, 0, 500]); if (!v.duel) row([750, 106, 200, 420, 120, 260]);
@@ -198,6 +212,46 @@ function startPortrait() {
   requestAnimationFrame(draw);
 }
 
+// ---- 폰 큰 단추 줄 ----
+function startThumbs() {
+  if (!matchMedia("(pointer:coarse)").matches) return;
+  const act = $("act"), body = document.body, portrait = matchMedia("(orientation:portrait)");
+  let sig = "";
+  const draw = () => {
+    requestAnimationFrame(draw);
+    if (!inst) return;
+    const v = inst.view(), p = portrait.matches, list = [];
+    const add = (key, text, cls = "", off = false) => list.push([key, text, cls, off]);
+    if (!v.modal) {
+      if (v.phase === "shop") {
+        add("z", "↩\n되돌리기", "", !v.undo);
+        add("Tab", "🎒\n가방 이동", v.bagOnly ? "on" : "");
+        add("__evac", "📥\n꺼내기");
+        add("q", "✨\n자동 배치");
+        add(" ", v.duel ? "⚔ 준비 완료" : "⚔ 결투 시작", "main");
+      } else if (v.phase === "battle" || v.phase === "result") {
+        ["1", "2", "4"].forEach((n, i) => add(String(i + 1), n + "배속", v.speed === i ? "on" : ""));
+        if (v.phase === "result") add(" ", "다음 ▶", "main");
+        else if (!v.duel) add(" ", v.tactic ? "⚡ " + v.tactic : "⚡ 전술 사용됨", "main", !v.tactic);
+      }
+    }
+    // 세로: 누를 것이 있을 때만 / 가로: 남는 폭이 있으면 자리를 계속 둠
+    const room = innerWidth - 64 - innerHeight * 1.6 >= 84;
+    const changed = [body.classList.toggle("thumbs-p", p && list.length > 0), body.classList.toggle("thumbs-l", !p && room)];
+    const next = JSON.stringify(list);
+    if (next !== sig) {
+      sig = next;
+      act.replaceChildren(...list.map(([key, text, cls, off]) => {
+        const b = document.createElement("button"); b.type = "button"; b.textContent = text; b.className = cls; b.disabled = off; b.dataset.key = key;
+        return b;
+      }));
+    }
+    return changed;
+  };
+  act.addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && inst) { inst.unlock?.(); inst.key({ key: b.dataset.key, preventDefault() {} }); b.blur(); } });
+  requestAnimationFrame(draw);
+}
+
 // 터치 → 마우스: 한 손가락 = 끌기, 끄는 중 둘째 손가락 톡 = 회전(오른쪽 단추)
 let main = null;
 const mouse = (type, t, button = 0) => (type === "mouseup" ? window : box.querySelector("canvas:not(#view)")).dispatchEvent(new MouseEvent(type, { ...toGame(t), button, bubbles: true, cancelable: true }));
@@ -231,6 +285,6 @@ if (matchMedia("(pointer:coarse)").matches) box.addEventListener("focusin", (e) 
 </script>
 <script src="games/backpack.js"></script>
 <script>GameHub.open("backpack");</script>
-<script>startPortrait();</script>
+<script>startPortrait(); startThumbs();</script>
 </body>
 </html>

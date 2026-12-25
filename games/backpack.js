@@ -3264,6 +3264,15 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
         }
 
         // 백팩 배틀즈 단점 개선: 보관함 아이템 원클릭 자동 배치 (가방 정리 피로도 완화)
+        // 가방 안의 아이템을 모두 보관함으로
+        function evacuateAll() {
+            if (!S.items.some((it) => it.inGrid)) return;
+            pushUndo();
+            S.items.forEach((it) => { if (it.inGrid) assignStoragePos(it); });
+            BpAudio.sfx("undo");
+            flashBanner("모든 아이템을 임시 보관함으로 내려놓았습니다.", 1.6);
+            saveRun();
+        }
         function autoPackTray() {
             const tray = S.items.filter((it) => !it.inGrid && !ITEMS[it.itemId].isBag)
                 .sort((a, b) => ITEMS[b.itemId].cells.length - ITEMS[a.itemId].cells.length);
@@ -3564,13 +3573,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 if (ptIn(p.x, p.y, { x: 32, y: 54, w: 92, h: 30 })) { popUndo(); return; }
                 if (ptIn(p.x, p.y, { x: 130, y: 54, w: 112, h: 30 })) { bagOnlyMode = !bagOnlyMode; BpAudio.sfx("lock"); return; }
                 if (ptIn(p.x, p.y, { x: 248, y: 54, w: 96, h: 30 })) {
-                    if (S.items.some((it) => it.inGrid)) {
-                        pushUndo();
-                        S.items.forEach((it) => { if (it.inGrid) assignStoragePos(it); });
-                        BpAudio.sfx("undo");
-                        flashBanner("모든 아이템을 임시 보관함으로 내려놓았습니다.", 1.6);
-                        saveRun();
-                    }
+                    evacuateAll();
                     return;
                 }
                 if (ptIn(p.x, p.y, { x: 350, y: 54, w: 92, h: 30 })) {
@@ -3887,6 +3890,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             else if (k === "r" || k === "R") { e.preventDefault(); rotateActive(); }
             else if (k === "z" || k === "Z") { e.preventDefault(); popUndo(); }
             else if (k === "q" || k === "Q") { if (S.phase === "shop" && !drag) { e.preventDefault(); autoPackTray(); } }
+            else if (k === "__evac") { if (S.phase === "shop" && !drag) evacuateAll(); }
             else if (k === "Tab") { if (S.phase === "shop") { e.preventDefault(); bagOnlyMode = !bagOnlyMode; BpAudio.sfx("lock"); } }
             else if (k === "d" || k === "D") { if (S.phase === "shop" && !drag) { e.preventDefault(); if (refreshShop(S, false)) undoStack = []; saveRun(); } }
             else if (k === " ") {
@@ -4059,6 +4063,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
         function txt(str, x, y, col = "#f4eefb", size = 13, align = "left", bold = false) {
             ctx.font = fontOf(size, bold);
             str = String(str);
+            if (typeof GameHub !== "undefined" && GameHub.touch) str = str.replace("또는 Space ", "").replace("(1G·D)", "(1G)").replace(/ ?\((Space|Z|Tab|Q|D|K)\)/g, ""); // 폰에는 자판 단축키 표시를 뺌
             ctx.textBaseline = "top";
             ctx.textAlign = "left";
             const dark = /^#(1|2)/.test(col); // 밝은 단추 위의 짙은 글자는 그림자 없음
@@ -4532,6 +4537,12 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
                 ctx.strokeStyle = "#ffe08a"; ctx.lineWidth = 2; ctx.strokeRect(tip.r.x - 2, tip.r.y - 2, tip.r.w + 4, tip.r.h + 4);
                 txt(tip.name, INFO_X + 14, INFO_Y + 12, "#ffd66b", 15, "left", true);
                 wrapText(tip.text, INFO_X + 14, INFO_Y + 42, INFO_W - 28, 19, "#dfd8f0", 12.5);
+                return;
+            }
+            if (!hoverItem && typeof GameHub !== "undefined" && GameHub.touch) {
+                fit("💡 물건을 살짝 누르면 설명이 보입니다.", INFO_X + 16, INFO_Y + 18, "#9c94b8", 14, "left", false, INFO_W - 32);
+                fit("• 손가락으로 끌어서 가방에 놓거나 판매합니다.", INFO_X + 16, INFO_Y + 46, "#cbc3e0", 14, "left", false, INFO_W - 32);
+                fit("• 끄는 중에 다른 손가락으로 톡 누르면 회전합니다.", INFO_X + 16, INFO_Y + 74, "#ffd66b", 14, "left", false, INFO_W - 32);
                 return;
             }
             if (!hoverItem) {
@@ -5173,7 +5184,8 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             key: onKey,
             unlock: () => BpAudio.sync(), // 폰: 손가락을 뗄 때 소리 켜기
             // 폰 세로 화면에서 화면 조각을 다시 배치할 때 쓰는 상태
-            view: () => ({ phase: S.phase, duel: !!D, modal: showCodexModal ? "codex" : showVolModal ? "vol" : "", drag: drag ? getCachedIcon(drag.itemId, drag.rot) : null }),
+            view: () => ({ phase: S.phase, duel: !!D, undo: undoStack.length > 0, bagOnly: bagOnlyMode, speed: S.speedIdx | 0,
+                tactic: S.phase === "battle" && battle && !battle.done && !battle.duel && !battle.player.tacticUsed ? (CLASSES.find((c) => c.id === S.classId) || CLASSES[0]).tactic.name : "", modal: showCodexModal ? "codex" : showVolModal ? "vol" : "", drag: drag ? getCachedIcon(drag.itemId, drag.rot) : null }),
             inDuel: () => !!D,
             quitDuel,
             buttons: [
