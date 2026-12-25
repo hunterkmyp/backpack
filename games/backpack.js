@@ -3185,7 +3185,7 @@ const foeSlow = () => D && (S.phase === "duelwait" ? Date.now() > Math.max(D.dea
             }
             if (S.phase === "duelwait") { if (foeSlow() && ptIn(p.x, p.y, FORFEIT_BTN)) endDuel("left"); return true; }
             if (S.phase === "select") {
-                if (D.st === "pickwait" && foeSlow() && ptIn(p.x, p.y, { x: W / 2 - 100, y: 548, w: 200, h: 36 })) quitDuel();
+                if (D.st === "pickwait" && foeSlow() && ptIn(p.x, p.y, { x: W / 2 - 100, y: 548, w: 200, h: 36 })) { quitDuel(); return true; }
                 if (D.st === "pick") CLASSES.forEach((cls, i) => { if (ptIn(p.x, p.y, { x: 34 + i * 228, y: 150, w: 214, h: 382 })) { BpAudio.sfx("buy"); pickDuelClass(cls.id); } });
                 return true;
             }
